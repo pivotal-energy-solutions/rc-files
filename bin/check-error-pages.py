@@ -10,7 +10,10 @@ rc-file. Each page must:
 - be at most 20 KB;
 - say what happened (404 / Error 500 or 50x / Retrofit for maintenance);
 - carry its logo as an inline <svg>;
-- load nothing from another host: no external src=, href=, url(), srcset or action= other than the support link;
+- load nothing from another host: no external src=, href=, url(), srcset, action= or <meta http-equiv="refresh">
+  target other than the support link;
+- carry no active content: no <script, on...= event attribute, javascript:, <iframe, <object, <embed,
+  <foreignObject or srcdoc;
 - contain none of the deploy replace tokens.
 
 Exit 0 when every page passes, 1 otherwise, one line per problem naming the file. Python 3.13, stdlib only.
@@ -32,7 +35,7 @@ WHERE = "Change the tokens in pivotal-energy-solutions/pivotal-website (packages
 #: page -> phrases, at least one of which must appear
 PAGES = {
     "404.html": ("404",),
-    "50x.html": ("Error 500", "50"),
+    "50x.html": ("Error 500", "50x"),
     "_maintenance.html": ("Retrofit",),
 }
 
@@ -55,6 +58,15 @@ REPLACE_TOKENS = (
 ATTRIBUTE = re.compile(r"""\b(src|href|action|srcset|xlink:href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""", re.I)
 CSS_URL = re.compile(r"""url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)""", re.I)
 CSS_IMPORT = re.compile(r"""@import\b""", re.I)
+#: <meta http-equiv="refresh" content="<seconds>; url=<target>">, attributes in either order.
+META = re.compile(r"""<meta\b[^>]*>""", re.I)
+REFRESH = re.compile(r"""\bhttp-equiv\s*=\s*["']?\s*refresh\b""", re.I)
+CONTENT = re.compile(r"""\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""", re.I)
+REFRESH_URL = re.compile(r"""\burl\s*=\s*["']?([^"';]*)""", re.I)
+#: Active content: scripts, event handler attributes, javascript: URLs and embedded documents.
+ACTIVE = re.compile(
+    r"""<script|(?:^|[\s"'/])on[a-z]+\s*=|javascript:|<iframe|<object|<embed|<foreignobject|srcdoc""", re.I
+)
 
 
 def allowed(value: str) -> bool:
@@ -63,8 +75,6 @@ def allowed(value: str) -> bool:
     if value == "" or value.startswith("#"):
         return True
     if value == SUPPORT or value.startswith(SUPPORT + "/"):
-        return True
-    if value.lower().replace(" ", "") == "javascript:location.reload()":
         return True
     if value.startswith("//"):
         return False  # protocol-relative is another host
@@ -92,6 +102,20 @@ def page_problems(name: str, data: bytes, phrases) -> list[str]:
     for attr, value in refs:
         if not allowed(value):
             problems.append(f"{name} loads {value!r} ({attr}): error pages must make no external requests. {WHERE}")
+    for meta in META.finditer(text):
+        tag = meta.group(0)
+        content = CONTENT.search(tag)
+        if not REFRESH.search(tag) or not content:
+            continue
+        target = REFRESH_URL.search(next(g for g in content.groups() if g is not None))
+        if target and not allowed(target.group(1)):
+            problems.append(
+                f"{name} has a meta refresh to {target.group(1).strip()!r}: error pages must make no external "
+                f"requests. {WHERE}"
+            )
+    active = ACTIVE.search(text)
+    if active:
+        problems.append(f"{name} carries active content ({active.group(0).strip()!r}). {WHERE}")
     if CSS_IMPORT.search(text):
         problems.append(f"{name} uses CSS @import: error pages must make no external requests. {WHERE}")
     for token in REPLACE_TOKENS:
