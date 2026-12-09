@@ -70,11 +70,21 @@ URL_ATTRIBUTES = {
     "action",
     "formaction",
     "srcset",
+    "imagesrcset",
+    "ping",
     "xlink:href",
     "poster",
     "background",
     "data",
+    "lowsrc",
+    "cite",
+    "longdesc",
+    "manifest",
+    "icon",
 }
+#: Attributes holding a list of URLs: comma-separated candidates, or space-separated.
+SRCSET_ATTRIBUTES = {"srcset", "imagesrcset"}
+SPACE_LIST_ATTRIBUTES = {"ping"}
 #: Elements that run script or embed another document.
 ACTIVE_TAGS = {
     "script",
@@ -105,7 +115,7 @@ def clean(value: str) -> str:
 
 def allowed(value: str) -> bool:
     """Local references (relative paths, fragments, the empty href) and https links to the support site only."""
-    value = clean(value)
+    value = clean(value).replace("\\", "/")  # browsers read a backslash in a URL as a slash
     if value == "" or value.startswith("#"):
         return True
     scheme = SCHEME.match(value)
@@ -114,7 +124,7 @@ def allowed(value: str) -> bool:
             return False
         parts = urllib.parse.urlsplit(value)
         return parts.netloc.lower() == SUPPORT_HOST
-    if value.startswith(("//", "\\", "/\\")):
+    if value.startswith("//"):
         return False  # another host
     return True
 
@@ -166,6 +176,12 @@ def rule_problems(text: str) -> list[str]:
     problems = []
     active = []
     for tag, attrs in parser.tags:
+        names = [name for name, _value in attrs]
+        if len(names) != len(set(names)):
+            # Browsers keep the first of a repeated attribute and a dict keeps the last: refuse either reading.
+            problems.append(
+                f"repeats an attribute on <{tag}>, which the rules refuse to guess about"
+            )
         if tag in ACTIVE_TAGS:
             active.append(f"<{tag}>")
         for name, raw in attrs:
@@ -178,7 +194,9 @@ def rule_problems(text: str) -> list[str]:
             if name in URL_ATTRIBUTES:
                 values = (
                     [v.strip().split(" ")[0] for v in value.split(",")]
-                    if name == "srcset"
+                    if name in SRCSET_ATTRIBUTES
+                    else value.split()
+                    if name in SPACE_LIST_ATTRIBUTES
                     else [value]
                 )
                 for v in values:

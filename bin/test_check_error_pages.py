@@ -129,6 +129,18 @@ class BypassTests(unittest.TestCase):
     def test_an_encoded_css_url_in_a_style_attribute(self):
         self.assert_fails(page('<p style="background:u&#114;l(https://evil.example/x.png)">x</p>'), "external requests")
 
+    def test_duplicate_attributes_imagesrcset_ping_and_backslash_paths(self):
+        for snippet in (
+            '<meta http-equiv="x" content="1" http-equiv="refresh" content="0; url=https://evil.example/">',
+            '<a href="/" HREF="https://evil.example/">x</a>',
+            '<link rel="preload" as="image" imagesrcset="https://evil.example/x.png 1x">',
+            '<a href="/" ping="https://evil.example/">x</a>',
+            '<a href="\\\\\\\\evil.example/">x</a>',
+            '<img src="/\\\\evil.example/x.png">',
+        ):
+            found = problems(page(snippet))
+            self.assertTrue(found, snippet)
+
     def test_the_support_link_and_local_links_still_pass(self):
         body = (
             '<a href="https://support.pivotalenergysolutions.com">s</a>'
