@@ -24,12 +24,14 @@ __date__ = "12/08/26 07:40 PM"
 __copyright__ = "Copyright 2011-2026 Pivotal Energy Solutions. All rights reserved."
 __credits__ = ["Steven K"]
 
+import html
+import html.parser
 import os
 import re
 import sys
+import urllib.parse
 
 MAX_BYTES = 20 * 1024
-SUPPORT = "https://support.pivotalenergysolutions.com"
 WHERE = "Change the tokens in pivotal-energy-solutions/pivotal-website (packages/brand), then re-run bin/brand-fetch.sh."
 
 #: page -> phrases, at least one of which must appear
@@ -54,34 +56,170 @@ REPLACE_TOKENS = (
     "LAST_UPDATE",
 )
 
-#: Every reference a browser would load or navigate to: attributes and CSS url().
-ATTRIBUTE = re.compile(r"""\b(src|href|action|srcset|xlink:href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""", re.I)
+# ---- page rules: shared by rc-files bin/check-error-pages.py and tensor-infrastructure brand_page_rules.py ----
+# Keep the two copies identical. Attributes are read with html.parser (a quoted ">" cannot end a tag early), and every
+# attribute value is entity-decoded and stripped of tabs, newlines and control characters before it is checked, as a
+# browser does when it resolves a URL.
+
+SUPPORT_HOST = "support.pivotalenergysolutions.com"
+
+#: Attributes a browser loads or navigates to.
+URL_ATTRIBUTES = {
+    "src",
+    "href",
+    "action",
+    "formaction",
+    "srcset",
+    "xlink:href",
+    "poster",
+    "background",
+    "data",
+}
+#: Elements that run script or embed another document.
+ACTIVE_TAGS = {
+    "script",
+    "iframe",
+    "object",
+    "embed",
+    "foreignobject",
+    "frame",
+    "frameset",
+    "applet",
+}
+#: Raw-text backstop for the same, plus event handlers, whatever the parser made of the markup.
+ACTIVE = re.compile(
+    r"""<script|(?:^|[\s"'/])on[a-z]+\s*=|javascript:|<iframe|<object|<embed|<foreignobject|srcdoc""",
+    re.I,
+)
 CSS_URL = re.compile(r"""url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)""", re.I)
 CSS_IMPORT = re.compile(r"""@import\b""", re.I)
-#: <meta http-equiv="refresh" content="<seconds>; url=<target>">, attributes in either order.
-META = re.compile(r"""<meta\b[^>]*>""", re.I)
-REFRESH = re.compile(r"""\bhttp-equiv\s*=\s*["']?\s*refresh\b""", re.I)
-CONTENT = re.compile(r"""\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""", re.I)
-REFRESH_URL = re.compile(r"""\burl\s*=\s*["']?([^"';]*)""", re.I)
-#: Active content: scripts, event handler attributes, javascript: URLs and embedded documents.
-ACTIVE = re.compile(
-    r"""<script|(?:^|[\s"'/])on[a-z]+\s*=|javascript:|<iframe|<object|<embed|<foreignobject|srcdoc""", re.I
-)
+CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+SCHEME = re.compile(r"^([a-z][a-z0-9+.-]*):", re.I)
+REFRESH_TIME = re.compile(r"[0-9.]+")
+
+
+def clean(value: str) -> str:
+    """An attribute value as a browser reads it: entities decoded, tabs, newlines and control characters removed."""
+    return CONTROL.sub("", html.unescape(html.unescape(value or ""))).strip()
 
 
 def allowed(value: str) -> bool:
-    """Relative paths, fragments, the empty href and reload are local; the support site is the one external link."""
-    value = value.strip()
+    """Local references (relative paths, fragments, the empty href) and https links to the support site only."""
+    value = clean(value)
     if value == "" or value.startswith("#"):
         return True
-    if value == SUPPORT or value.startswith(SUPPORT + "/"):
-        return True
-    if value.startswith("//"):
-        return False  # protocol-relative is another host
-    if value.startswith("/"):
-        return True
-    # anything with a scheme (http:, https:, data:, ...) or a bare relative path that could resolve elsewhere
-    return re.match(r"^[a-z][a-z0-9+.-]*:", value, re.I) is None and not value.startswith("\\")
+    scheme = SCHEME.match(value)
+    if scheme:
+        if scheme.group(1).lower() != "https":
+            return False
+        parts = urllib.parse.urlsplit(value)
+        return parts.netloc.lower() == SUPPORT_HOST
+    if value.startswith(("//", "\\", "/\\")):
+        return False  # another host
+    return True
+
+
+def refresh_target(content: str):
+    """The URL of a <meta http-equiv="refresh"> content value ("" when it only reloads), or None when it cannot be
+    parsed (the caller fails closed). Follows the HTML spec's steps loosely: a time, then ; or , then the URL with an
+    optional url= and quotes."""
+    value = (content or "").strip()
+    time = REFRESH_TIME.match(value)
+    if not time:
+        return None
+    rest = value[time.end() :].lstrip()
+    if rest == "":
+        return ""
+    if rest[0] not in ";,":
+        return None
+    rest = rest[1:].strip()
+    if rest[:3].lower() == "url":
+        after = rest[3:].lstrip()
+        if after.startswith("="):
+            rest = after[1:].strip()
+    if rest[:1] in ("'", '"'):
+        rest = rest[1:].split(rest[0], 1)[0]
+    return rest.strip()
+
+
+class _Tags(html.parser.HTMLParser):
+    """Every start tag with its attributes; html.parser decodes entities in attribute values."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.tags = []
+
+    def handle_starttag(self, tag, attrs):
+        self.tags.append((tag.lower(), [(name.lower(), value or "") for name, value in attrs]))
+
+    handle_startendtag = handle_starttag
+
+
+def rule_problems(text: str) -> list[str]:
+    """One line per reference to another host or piece of active content; empty when the page may be served."""
+    parser = _Tags()
+    try:
+        parser.feed(text)
+        parser.close()
+    except Exception as e:  # anything the parser cannot read is not served
+        return [f"cannot be parsed as HTML ({e})"]
+    problems = []
+    active = []
+    for tag, attrs in parser.tags:
+        if tag in ACTIVE_TAGS:
+            active.append(f"<{tag}>")
+        for name, raw in attrs:
+            value = clean(raw)
+            if name.startswith("on") or name == "srcdoc":
+                active.append(f"{name}=")
+            if "javascript:" in value.lower() or "vbscript:" in value.lower():
+                active.append(f"{name}={value!r}")
+                continue
+            if name in URL_ATTRIBUTES:
+                values = (
+                    [v.strip().split(" ")[0] for v in value.split(",")]
+                    if name == "srcset"
+                    else [value]
+                )
+                for v in values:
+                    if not allowed(v):
+                        problems.append(
+                            f"loads {v!r} ({name}): error pages must make no external requests"
+                        )
+            if name == "style":
+                for m in CSS_URL.finditer(value):
+                    v = next(g for g in m.groups() if g is not None)
+                    if not allowed(v):
+                        problems.append(
+                            f"loads {v!r} (style url()): error pages must make no external requests"
+                        )
+                if CSS_IMPORT.search(value):
+                    problems.append("uses CSS @import: error pages must make no external requests")
+        attributes = dict(attrs)
+        if tag == "meta" and clean(attributes.get("http-equiv", "")).lower() == "refresh":
+            target = refresh_target(clean(attributes.get("content", "")))
+            if target is None or not allowed(target):
+                problems.append(
+                    f"has a meta refresh {attributes.get('content', '')!r} that is unreadable or leaves the site: "
+                    "error pages must make no external requests"
+                )
+    for m in CSS_URL.finditer(text):
+        v = next(g for g in m.groups() if g is not None)
+        if not allowed(v):
+            problems.append(
+                f"loads {v.strip()!r} (url()): error pages must make no external requests"
+            )
+    if CSS_IMPORT.search(text):
+        problems.append("uses CSS @import: error pages must make no external requests")
+    raw = ACTIVE.search(text)
+    if raw:
+        active.append(raw.group(0).strip())
+    if active:
+        problems.append(f"carries active content ({', '.join(dict.fromkeys(active))})")
+    return list(dict.fromkeys(problems))
+
+
+# ---- end of the shared page rules ----
 
 
 def page_problems(name: str, data: bytes, phrases) -> list[str]:
@@ -93,31 +231,7 @@ def page_problems(name: str, data: bytes, phrases) -> list[str]:
         problems.append(f"{name} does not say {' or '.join(repr(p) for p in phrases)}. {WHERE}")
     if "<svg" not in text:
         problems.append(f"{name} has no inline <svg> logo. {WHERE}")
-    refs = []
-    for m in ATTRIBUTE.finditer(text):
-        attr, value = m.group(1).lower(), next(g for g in m.groups()[1:] if g is not None)
-        values = [v.strip().split(" ")[0] for v in value.split(",")] if attr == "srcset" else [value]
-        refs += [(attr, v) for v in values]
-    refs += [("url()", next(g for g in m.groups() if g is not None)) for m in CSS_URL.finditer(text)]
-    for attr, value in refs:
-        if not allowed(value):
-            problems.append(f"{name} loads {value!r} ({attr}): error pages must make no external requests. {WHERE}")
-    for meta in META.finditer(text):
-        tag = meta.group(0)
-        content = CONTENT.search(tag)
-        if not REFRESH.search(tag) or not content:
-            continue
-        target = REFRESH_URL.search(next(g for g in content.groups() if g is not None))
-        if target and not allowed(target.group(1)):
-            problems.append(
-                f"{name} has a meta refresh to {target.group(1).strip()!r}: error pages must make no external "
-                f"requests. {WHERE}"
-            )
-    active = ACTIVE.search(text)
-    if active:
-        problems.append(f"{name} carries active content ({active.group(0).strip()!r}). {WHERE}")
-    if CSS_IMPORT.search(text):
-        problems.append(f"{name} uses CSS @import: error pages must make no external requests. {WHERE}")
+    problems += [f"{name} {problem}. {WHERE}" for problem in rule_problems(text)]
     for token in REPLACE_TOKENS:
         if token in text:
             problems.append(f"{name} contains {token}, which the deploy would replace. {WHERE}")

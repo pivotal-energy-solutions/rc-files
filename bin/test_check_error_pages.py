@@ -84,5 +84,59 @@ class ActiveContentTests(unittest.TestCase):
         self.assertEqual(problems(data), [])
 
 
+class BypassTests(unittest.TestCase):
+    """Forms that slipped past the regex scanner: each must fail."""
+
+    def assert_fails(self, data, what):
+        found = problems(data)
+        self.assertTrue(any(what in p for p in found), (data, found))
+
+    def test_a_quoted_greater_than_does_not_end_the_meta_tag(self):
+        meta = '<meta data-x=">" http-equiv="refresh" content="0; url=https://evil.example/">'
+        self.assert_fails(page("", head=meta), "refresh")
+
+    def test_content_is_the_attribute_not_a_suffix_of_another(self):
+        meta = '<meta http-equiv="refresh" data-content="5" content="0; url=https://evil.example/">'
+        self.assert_fails(page("", head=meta), "refresh")
+
+    def test_a_refresh_target_without_url_equals(self):
+        meta = '<meta http-equiv="refresh" content="0; https://evil.example/">'
+        self.assert_fails(page("", head=meta), "refresh")
+
+    def test_a_quoted_refresh_target(self):
+        meta = """<meta http-equiv="refresh" content="0; URL = 'https://evil.example/'">"""
+        self.assert_fails(page("", head=meta), "refresh")
+
+    def test_an_unparseable_refresh_fails_closed(self):
+        meta = '<meta http-equiv="refresh" content="soon; url=/">'
+        self.assert_fails(page("", head=meta), "refresh")
+
+    def test_encoded_javascript_urls(self):
+        for href in ("jav&#x61;script:void(0)", "java&#9;script:void(0)", "&#106;avascript:void(0)", " java\nscript:x"):
+            self.assert_fails(page(f'<a href="{href}">x</a>'), "active content")
+
+    def test_other_schemes_and_look_alike_hosts(self):
+        for href in (
+            "mailto:x@example.com",
+            "data:text/html,x",
+            "http://support.pivotalenergysolutions.com",
+            "https://support.pivotalenergysolutions.com.evil.example/",
+            "https://support.pivotalenergysolutions.com@evil.example/",
+            "/\\evil.example/",
+        ):
+            self.assert_fails(page(f'<a href="{href}">x</a>'), "external requests")
+
+    def test_an_encoded_css_url_in_a_style_attribute(self):
+        self.assert_fails(page('<p style="background:u&#114;l(https://evil.example/x.png)">x</p>'), "external requests")
+
+    def test_the_support_link_and_local_links_still_pass(self):
+        body = (
+            '<a href="https://support.pivotalenergysolutions.com">s</a>'
+            '<a href="https://support.pivotalenergysolutions.com/hc/en-us">s</a>'
+            '<a href="/">h</a><a href="">r</a><a href="#x">t</a><link rel="icon" href="/favicon-32x32.png">'
+        )
+        self.assertEqual(problems(page(body, head='<meta http-equiv="refresh" content="30; url=/">')), [])
+
+
 if __name__ == "__main__":
     unittest.main()
