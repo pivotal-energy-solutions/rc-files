@@ -10,10 +10,9 @@ rc-file. Each page must:
 - be at most 20 KB;
 - say what happened (404 / Error 500 or 50x / Retrofit for maintenance);
 - carry its logo as an inline <svg>;
-- load nothing from another host: no external src=, href=, url(), srcset, action= or <meta http-equiv="refresh">
-  target other than the support link;
-- carry no active content: no <script, on...= event attribute, javascript:, <iframe, <object, <embed,
-  <foreignObject or srcdoc;
+- pass the brand package's page rules (bin/brand-fetch.py PAGE_RULES, on the page without its GENERATED header): an
+  allowlist of tags and attributes, links only to /path, #fragment or the support site, no comment, script, event
+  handler or <meta http-equiv>, no url() or @import in its CSS;
 - contain none of the deploy replace tokens.
 
 Exit 0 when every page passes, 1 otherwise, one line per problem naming the file. Python 3.13, stdlib only.
@@ -24,12 +23,9 @@ __date__ = "12/08/26 07:40 PM"
 __copyright__ = "Copyright 2011-2026 Pivotal Energy Solutions. All rights reserved."
 __credits__ = ["Steven K"]
 
-import html
-import html.parser
+import importlib.util
 import os
-import re
 import sys
-import urllib.parse
 
 MAX_BYTES = 20 * 1024
 WHERE = "Change the tokens in pivotal-energy-solutions/pivotal-website (packages/brand), then re-run bin/brand-fetch.sh."
@@ -39,6 +35,13 @@ PAGES = {
     "404.html": ("404",),
     "50x.html": ("Error 500", "50x"),
     "_maintenance.html": ("Retrofit",),
+}
+
+#: page -> its path in the brand package, as bin/brand-fetch.sh selects it
+SOURCES = {
+    "404.html": "pages/pivotal/404.html",
+    "50x.html": "pages/pivotal/50x.html",
+    "_maintenance.html": "pages/pivotal/maintenance.html",
 }
 
 #: tensor-infrastructure's pull_replace_and_write_rc_file re.sub()s each of these in every rc-file.
@@ -56,188 +59,26 @@ REPLACE_TOKENS = (
     "LAST_UPDATE",
 )
 
-# ---- page rules: shared by rc-files bin/check-error-pages.py and tensor-infrastructure brand_page_rules.py ----
-# Keep the two copies identical. Attributes are read with html.parser (a quoted ">" cannot end a tag early), and every
-# attribute value is entity-decoded and stripped of tabs, newlines and control characters before it is checked, as a
-# browser does when it resolves a URL.
 
-SUPPORT_HOST = "support.pivotalenergysolutions.com"
-
-#: Attributes a browser loads or navigates to.
-URL_ATTRIBUTES = {
-    "src",
-    "href",
-    "action",
-    "formaction",
-    "srcset",
-    "imagesrcset",
-    "ping",
-    "xlink:href",
-    "poster",
-    "background",
-    "data",
-    "lowsrc",
-    "cite",
-    "longdesc",
-    "manifest",
-    "icon",
-}
-#: Attributes holding a list of URLs: comma-separated candidates, or space-separated.
-SRCSET_ATTRIBUTES = {"srcset", "imagesrcset"}
-SPACE_LIST_ATTRIBUTES = {"ping"}
-#: Elements that run script or embed another document.
-ACTIVE_TAGS = {
-    "script",
-    "iframe",
-    "object",
-    "embed",
-    "foreignobject",
-    "frame",
-    "frameset",
-    "applet",
-}
-#: Raw-text backstop for the same, plus event handlers, whatever the parser made of the markup.
-ACTIVE = re.compile(
-    r"""<script|(?:^|[\s"'/])on[a-z]+\s*=|javascript:|<iframe|<object|<embed|<foreignobject|srcdoc""",
-    re.I,
-)
-CSS_URL = re.compile(r"""url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)""", re.I)
-CSS_IMPORT = re.compile(r"""@import\b""", re.I)
-CONTROL = re.compile(r"[\x00-\x1f\x7f]")
-SCHEME = re.compile(r"^([a-z][a-z0-9+.-]*):", re.I)
-REFRESH_TIME = re.compile(r"[0-9.]+")
-
-
-def clean(value: str) -> str:
-    """An attribute value as a browser reads it: entities decoded, tabs, newlines and control characters removed."""
-    return CONTROL.sub("", html.unescape(html.unescape(value or ""))).strip()
-
-
-def allowed(value: str) -> bool:
-    """Local references (relative paths, fragments, the empty href) and https links to the support site only."""
-    value = clean(value).replace("\\", "/")  # browsers read a backslash in a URL as a slash
-    if value == "" or value.startswith("#"):
-        return True
-    scheme = SCHEME.match(value)
-    if scheme:
-        if scheme.group(1).lower() != "https":
-            return False
-        parts = urllib.parse.urlsplit(value)
-        return parts.netloc.lower() == SUPPORT_HOST
-    if value.startswith("//"):
-        return False  # another host
-    return True
-
-
-def refresh_target(content: str):
-    """The URL of a <meta http-equiv="refresh"> content value ("" when it only reloads), or None when it cannot be
-    parsed (the caller fails closed). Follows the HTML spec's steps loosely: a time, then ; or , then the URL with an
-    optional url= and quotes."""
-    value = (content or "").strip()
-    time = REFRESH_TIME.match(value)
-    if not time:
-        return None
-    rest = value[time.end() :].lstrip()
-    if rest == "":
-        return ""
-    if rest[0] not in ";,":
-        return None
-    rest = rest[1:].strip()
-    if rest[:3].lower() == "url":
-        after = rest[3:].lstrip()
-        if after.startswith("="):
-            rest = after[1:].strip()
-    if rest[:1] in ("'", '"'):
-        rest = rest[1:].split(rest[0], 1)[0]
-    return rest.strip()
-
-
-class _Tags(html.parser.HTMLParser):
-    """Every start tag with its attributes; html.parser decodes entities in attribute values."""
-
-    def __init__(self):
-        super().__init__(convert_charrefs=True)
-        self.tags = []
-
-    def handle_starttag(self, tag, attrs):
-        self.tags.append((tag.lower(), [(name.lower(), value or "") for name, value in attrs]))
-
-    handle_startendtag = handle_starttag
-
-
-def rule_problems(text: str) -> list[str]:
-    """One line per reference to another host or piece of active content; empty when the page may be served."""
-    parser = _Tags()
+def load_brand_fetch():
+    """The vendored bin/brand-fetch.py (its name has a hyphen, so it is loaded by path). Its page rules are the brand
+    package's allowlist, the same ones it applies when it fetches these pages and tensor-infrastructure applies on
+    deploy."""
+    if "brand_fetch" in sys.modules:
+        return sys.modules["brand_fetch"]
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "brand-fetch.py")
+    spec = importlib.util.spec_from_file_location("brand_fetch", path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["brand_fetch"] = module  # dataclasses look their module up here
     try:
-        parser.feed(text)
-        parser.close()
-    except Exception as e:  # anything the parser cannot read is not served
-        return [f"cannot be parsed as HTML ({e})"]
-    problems = []
-    active = []
-    for tag, attrs in parser.tags:
-        names = [name for name, _value in attrs]
-        if len(names) != len(set(names)):
-            # Browsers keep the first of a repeated attribute and a dict keeps the last: refuse either reading.
-            problems.append(
-                f"repeats an attribute on <{tag}>, which the rules refuse to guess about"
-            )
-        if tag in ACTIVE_TAGS:
-            active.append(f"<{tag}>")
-        for name, raw in attrs:
-            value = clean(raw)
-            if name.startswith("on") or name == "srcdoc":
-                active.append(f"{name}=")
-            if "javascript:" in value.lower() or "vbscript:" in value.lower():
-                active.append(f"{name}={value!r}")
-                continue
-            if name in URL_ATTRIBUTES:
-                values = (
-                    [v.strip().split(" ")[0] for v in value.split(",")]
-                    if name in SRCSET_ATTRIBUTES
-                    else value.split()
-                    if name in SPACE_LIST_ATTRIBUTES
-                    else [value]
-                )
-                for v in values:
-                    if not allowed(v):
-                        problems.append(
-                            f"loads {v!r} ({name}): error pages must make no external requests"
-                        )
-            if name == "style":
-                for m in CSS_URL.finditer(value):
-                    v = next(g for g in m.groups() if g is not None)
-                    if not allowed(v):
-                        problems.append(
-                            f"loads {v!r} (style url()): error pages must make no external requests"
-                        )
-                if CSS_IMPORT.search(value):
-                    problems.append("uses CSS @import: error pages must make no external requests")
-        attributes = dict(attrs)
-        if tag == "meta" and clean(attributes.get("http-equiv", "")).lower() == "refresh":
-            target = refresh_target(clean(attributes.get("content", "")))
-            if target is None or not allowed(target):
-                problems.append(
-                    f"has a meta refresh {attributes.get('content', '')!r} that is unreadable or leaves the site: "
-                    "error pages must make no external requests"
-                )
-    for m in CSS_URL.finditer(text):
-        v = next(g for g in m.groups() if g is not None)
-        if not allowed(v):
-            problems.append(
-                f"loads {v.strip()!r} (url()): error pages must make no external requests"
-            )
-    if CSS_IMPORT.search(text):
-        problems.append("uses CSS @import: error pages must make no external requests")
-    raw = ACTIVE.search(text)
-    if raw:
-        active.append(raw.group(0).strip())
-    if active:
-        problems.append(f"carries active content ({', '.join(dict.fromkeys(active))})")
-    return list(dict.fromkeys(problems))
+        spec.loader.exec_module(module)
+    except BaseException:
+        del sys.modules["brand_fetch"]
+        raise
+    return module
 
 
-# ---- end of the shared page rules ----
+BF = load_brand_fetch()
 
 
 def page_problems(name: str, data: bytes, phrases) -> list[str]:
@@ -249,7 +90,9 @@ def page_problems(name: str, data: bytes, phrases) -> list[str]:
         problems.append(f"{name} does not say {' or '.join(repr(p) for p in phrases)}. {WHERE}")
     if "<svg" not in text:
         problems.append(f"{name} has no inline <svg> logo. {WHERE}")
-    problems += [f"{name} {problem}. {WHERE}" for problem in rule_problems(text)]
+    source = SOURCES[os.path.basename(name)]
+    stripped = BF.strip_generated_header(source, data)
+    problems += [f"{name}: {problem}. {WHERE}" for problem in BF.page_problems(source, stripped)]
     for token in REPLACE_TOKENS:
         if token in text:
             problems.append(f"{name} contains {token}, which the deploy would replace. {WHERE}")

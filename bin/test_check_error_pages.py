@@ -6,11 +6,13 @@ __copyright__ = "Copyright 2011-2026 Pivotal Energy Solutions. All rights reserv
 __credits__ = ["Steven K"]
 
 import importlib.util
+import json
 import os
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HTML = os.path.join(HERE, "..", "usr", "share", "nginx", "html")
+RULES = os.path.join(HERE, "..", "tests", "fixtures", "page_rules")
 
 
 def load():
@@ -47,107 +49,65 @@ class CopyTests(unittest.TestCase):
         self.assertTrue(any("does not say" in p for p in problems(data)), problems(data))
 
 
-class MetaRefreshTests(unittest.TestCase):
-    def test_a_refresh_to_another_host_fails(self):
-        for meta in (
-            '<meta http-equiv="refresh" content="0; url=https://evil.example/">',
-            "<meta content='5;URL=//evil.example/x' http-equiv='Refresh'>",
-        ):
-            found = problems(page("", head=meta))
-            self.assertTrue(any("refresh" in p for p in found), (meta, found))
+class PageRuleFixtureTests(unittest.TestCase):
+    """The vendored brand-fetch.py's page rules reproduce the brand package's shared fixture exactly."""
 
-    def test_a_local_refresh_passes(self):
-        self.assertEqual(problems(page("", head='<meta http-equiv="refresh" content="30">')), [])
-        self.assertEqual(problems(page("", head='<meta http-equiv="refresh" content="30; url=/">')), [])
+    def test_rules_equal_the_fixture(self):
+        with open(os.path.join(RULES, "rules.json"), encoding="utf-8") as f:
+            self.assertEqual(CHECK.BF.PAGE_RULES, json.load(f))
 
-
-class ActiveContentTests(unittest.TestCase):
-    def test_each_kind_of_active_content_fails(self):
-        for snippet in (
-            "<script>void 0</script>",
-            "<SCRIPT src=x.js></SCRIPT>",
-            '<a href="#" onclick="void 0">x</a>',
-            '<svg onload="void 0"></svg>',
-            '<a href="javascript:void(0)">x</a>',
-            '<a href="JavaScript:location.reload()">x</a>',
-            "<iframe></iframe>",
-            "<object></object>",
-            "<embed>",
-            "<svg><foreignObject></foreignObject></svg>",
-            '<iframe srcdoc="x"></iframe>',
-        ):
-            found = problems(page(snippet))
-            self.assertTrue(any("active content" in p for p in found), (snippet, found))
-
-    def test_words_that_merely_contain_on_pass(self):
-        data = page('<p class="m3-body" data-content="x">Based on your session, content=ok</p>')
-        self.assertEqual(problems(data), [])
+    def test_cases(self):
+        with open(os.path.join(RULES, "cases.json"), encoding="utf-8") as f:
+            cases = json.load(f)["cases"]
+        self.assertGreater(len([c for c in cases if c["expect"] == "reject"]), 90)
+        for case in cases:
+            if "body_file" in case:
+                with open(os.path.join(RULES, case["body_file"]), "rb") as f:
+                    data = f.read()
+            elif "body_hex" in case:
+                data = bytes.fromhex(case["body_hex"])
+            else:
+                data = case["body"].encode("utf-8")
+            with self.subTest(case["name"]):
+                expected = [] if case["expect"] == "accept" else case["problems"]
+                self.assertEqual(CHECK.BF.page_problems(case["path"], data), expected)
 
 
-class BypassTests(unittest.TestCase):
-    """Forms that slipped past the regex scanner: each must fail."""
+class PageRuleCheckTests(unittest.TestCase):
+    """The checker applies those rules to each page, without its GENERATED header."""
 
     def assert_fails(self, data, what):
         found = problems(data)
         self.assertTrue(any(what in p for p in found), (data, found))
 
-    def test_a_quoted_greater_than_does_not_end_the_meta_tag(self):
-        meta = '<meta data-x=">" http-equiv="refresh" content="0; url=https://evil.example/">'
-        self.assert_fails(page("", head=meta), "refresh")
+    def test_active_content_fails(self):
+        self.assert_fails(page("<script>void 0</script>"), "the tag <script> is not allowed")
+        self.assert_fails(page('<a href="/" onclick="void 0">x</a>'), "the attribute onclick on <a> is not allowed")
 
-    def test_content_is_the_attribute_not_a_suffix_of_another(self):
-        meta = '<meta http-equiv="refresh" data-content="5" content="0; url=https://evil.example/">'
-        self.assert_fails(page("", head=meta), "refresh")
-
-    def test_a_refresh_target_without_url_equals(self):
-        meta = '<meta http-equiv="refresh" content="0; https://evil.example/">'
-        self.assert_fails(page("", head=meta), "refresh")
-
-    def test_a_quoted_refresh_target(self):
-        meta = """<meta http-equiv="refresh" content="0; URL = 'https://evil.example/'">"""
-        self.assert_fails(page("", head=meta), "refresh")
-
-    def test_an_unparseable_refresh_fails_closed(self):
-        meta = '<meta http-equiv="refresh" content="soon; url=/">'
-        self.assert_fails(page("", head=meta), "refresh")
-
-    def test_encoded_javascript_urls(self):
-        for href in ("jav&#x61;script:void(0)", "java&#9;script:void(0)", "&#106;avascript:void(0)", " java\nscript:x"):
-            self.assert_fails(page(f'<a href="{href}">x</a>'), "active content")
-
-    def test_other_schemes_and_look_alike_hosts(self):
-        for href in (
-            "mailto:x@example.com",
-            "data:text/html,x",
-            "http://support.pivotalenergysolutions.com",
-            "https://support.pivotalenergysolutions.com.evil.example/",
-            "https://support.pivotalenergysolutions.com@evil.example/",
-            "/\\evil.example/",
+    def test_any_meta_http_equiv_fails(self):
+        for meta in (
+            '<meta http-equiv="refresh" content="0; url=https://evil.example/">',
+            '<meta http-equiv="refresh" content="30; url=/">',
+            '<meta http-equiv="Cache-Control" content="no-store">',
         ):
-            self.assert_fails(page(f'<a href="{href}">x</a>'), "external requests")
+            self.assert_fails(page("", head=meta), "no <meta http-equiv> is allowed")
 
-    def test_an_encoded_css_url_in_a_style_attribute(self):
-        self.assert_fails(page('<p style="background:u&#114;l(https://evil.example/x.png)">x</p>'), "external requests")
+    def test_links_off_the_site_fail(self):
+        self.assert_fails(page('<a href="https://evil.example/">x</a>'), "leaves the site")
 
-    def test_duplicate_attributes_imagesrcset_ping_and_backslash_paths(self):
-        for snippet in (
-            '<meta http-equiv="x" content="1" http-equiv="refresh" content="0; url=https://evil.example/">',
-            '<a href="/" HREF="https://evil.example/">x</a>',
-            '<link rel="preload" as="image" imagesrcset="https://evil.example/x.png 1x">',
-            '<a href="/" ping="https://evil.example/">x</a>',
-            '<a href="\\\\\\\\evil.example/">x</a>',
-            '<img src="/\\\\evil.example/x.png">',
-        ):
-            found = problems(page(snippet))
-            self.assertTrue(found, snippet)
-
-    def test_the_support_link_and_local_links_still_pass(self):
+    def test_the_support_link_local_links_and_favicons_pass(self):
         body = (
             '<a href="https://support.pivotalenergysolutions.com">s</a>'
-            '<a href="https://support.pivotalenergysolutions.com/hc/en-us">s</a>'
-            '<a href="/">h</a><a href="">r</a><a href="#x">t</a><link rel="icon" href="/favicon-32x32.png">'
+            '<a href="/">h</a><a href="">r</a><a href="#x">t</a>'
         )
-        self.assertEqual(problems(page(body, head='<meta http-equiv="refresh" content="30; url=/">')), [])
+        head = '<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">'
+        self.assertEqual(problems(page(body, head=head)), [])
+
+    def test_the_generated_header_is_stripped_first(self):
+        bf = CHECK.BF
+        headed = bf.add_generated_header("pages/pivotal/50x.html", page("<h1>Error 500</h1>"), "0.2.0")
+        self.assertIn(b"<!--", headed)
+        self.assertEqual(problems(headed), [])
 
 
 if __name__ == "__main__":
