@@ -1142,6 +1142,141 @@
       "body": ".a{background:url( '/x.png' )}\n.b{background:URL(../y.png)}\n"
     },
     {
+      "name": "a self-closing style element",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html><html><head><style/>body{background:url(https://evil.example/x.png)}</style></head></html>",
+      "problems": [
+        "page.html fails the page rules: a self-closing <style/>"
+      ]
+    },
+    {
+      "name": "a self-closing style element in an inline svg",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><svg><p><style/>p{background:url(https://evil.example/x.png)}</style></p></svg></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: a self-closing <style/>"
+      ]
+    },
+    {
+      "name": "a self-closing title element",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html><html><head><title/>x</title></head></html>",
+      "problems": [
+        "page.html fails the page rules: a self-closing <title/>"
+      ]
+    },
+    {
+      "name": "a self-closing style element in an svg",
+      "path": "logo.svg",
+      "expect": "reject",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><style/>.a{fill:url(https://evil.example/x)}</style></svg>\n",
+      "problems": [
+        "logo.svg fails the page rules: a self-closing <style/>"
+      ]
+    },
+    {
+      "name": "url() to another host in a fill attribute",
+      "path": "logo.svg",
+      "expect": "reject",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><path fill=\"url(https://evil.example/p.svg#g)\" d=\"M0 0\"/></svg>\n",
+      "problems": [
+        "logo.svg fails the page rules: the fill attribute of <path> contains \"url(\""
+      ]
+    },
+    {
+      "name": "an encoded url() in a fill attribute",
+      "path": "logo.svg",
+      "expect": "reject",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><path fill=\"u&#114;l(//evil.example/p.svg#g)\" d=\"M0 0\"/></svg>\n",
+      "problems": [
+        "logo.svg fails the page rules: the fill attribute of <path> contains \"url(\""
+      ]
+    },
+    {
+      "name": "url() to a local file in a fill attribute",
+      "path": "logo.svg",
+      "expect": "reject",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><path fill=\"url(/p.svg#g)\" d=\"M0 0\"/></svg>\n",
+      "problems": [
+        "logo.svg fails the page rules: the fill attribute of <path> contains \"url(\""
+      ]
+    },
+    {
+      "name": "url() to another host in an inline svg fill",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><svg><path fill=\"url(https://evil.example/p.svg#g)\" d=\"M0 0\"/></svg></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: the fill attribute of <path> contains \"url(\""
+      ]
+    },
+    {
+      "name": "url(#id) in a fill attribute",
+      "path": "logo.svg",
+      "expect": "accept",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><path fill=\"url(#g)\" d=\"M0 0\"/><path fill=\"url( '#g-2' )\" d=\"M0 0\"/></svg>\n"
+    },
+    {
+      "name": "url(#id) in a style attribute and element",
+      "path": "logo.svg",
+      "expect": "accept",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><style>.a{fill:url(#g)}</style><path style=\"fill:url(&quot;#g&quot;)\" d=\"M0 0\"/></svg>\n"
+    },
+    {
+      "name": "meta charset UTF-8 in capitals",
+      "path": "page.html",
+      "expect": "accept",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"UTF-8\"><title>x</title></head></html>\n"
+    },
+    {
+      "name": "meta charset other than utf-8",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"iso-2022-jp\"><title>x</title></head></html>\n",
+      "problems": [
+        "page.html fails the page rules: charset=\"iso-2022-jp\" on <meta> is not utf-8"
+      ]
+    },
+    {
+      "name": "an empty meta charset",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"\"><title>x</title></head></html>\n",
+      "problems": [
+        "page.html fails the page rules: charset=\"\" on <meta> is not utf-8"
+      ]
+    },
+    {
+      "name": "a raw ESC in page text",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><p>a\u001b$Bb</p></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: a raw ESC character"
+      ]
+    },
+    {
+      "name": "a raw ESC in an attribute",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><p class=\"a\u001b(Jb\">x</p></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: a raw ESC character"
+      ]
+    },
+    {
+      "name": "a raw ESC in an svg",
+      "path": "logo.svg",
+      "expect": "reject",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><path d=\"M0\u001b 0\"/></svg>\n",
+      "problems": [
+        "logo.svg fails the page rules: a raw ESC character"
+      ]
+    },
+    {
       "name": "an encoded url( in an inline svg style element",
       "path": "page.html",
       "expect": "reject",

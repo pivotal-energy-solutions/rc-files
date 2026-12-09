@@ -22,7 +22,7 @@ case there, then `npm run build && node scripts/page-rules-cases.mjs`).
 
 An allowlist, not a blocklist. The file type follows the extension of the path.
 
-- **Strict tokens.** The text must be UTF-8. A page may start with `<!DOCTYPE html>` and an SVG with one of
+- **Strict tokens.** The text must be UTF-8 with no ESC character (U+001B) anywhere. A page may start with `<!DOCTYPE html>` and an SVG with one of
   `svg.xmlDeclarations`; nothing else beginning `<!` or `<?` is allowed anywhere (comments, CDATA, processing
   instructions, other declarations). A start tag is `<name`, then attributes, each one whitespace then
   `name="value"` (double quotes only; no unquoted, single-quoted or valueless attribute), then `>` or `/>`. An end tag
@@ -33,19 +33,23 @@ An allowlist, not a blocklist. The file type follows the extension of the path.
   first and most parsers the last. `http-equiv` on any tag fails (no `<meta http-equiv>` at all).
 - **References.** Every `&` in text or an attribute value must start `&name;` with a name in `entities`, `&#digits;`
   or `&#xhex;` (not 0, a surrogate or past U+10FFFF). Values are decoded before they are checked.
-- **Raw text.** `<style>` and `<title>` run to their own end tag; any `<` before it fails. Their text is decoded like
+- **Raw text.** `<style>` and `<title>` run to their own end tag; any `<` before it fails, and so does writing them
+  self-closing (`<style/>`: a browser ignores the slash and reads raw text to the end tag). Their text is decoded like
   any other (an SVG's style, and a page's inline `<svg><style>`, which is foreign content, are decoded by the parser;
   decoding a page's own `<style>` only makes the check stricter).
 - **Values.** After decoding, tabs, newlines and control characters are removed and the value trimmed.
   - `xmlns` and `xmlns:xlink` must equal their `namespaces` value.
-  - `style` (attribute or element) must not contain `url(` or anything in the CSS deny list below.
+  - `charset` must be `utf-8` (any case).
+  - Inline CSS (`style`, attribute or element, and any other attribute whose value contains `url(`, such as an SVG
+    `fill`) must contain nothing in the CSS deny list below, and its only `url()` targets, read as in a stylesheet,
+    are fragments: `#` then a letter or `_`, then letters, digits, `_` or `-`. Anything else is `contains "url("`.
   - An attribute in `urlAttributes`, or any value that starts with a scheme (`letters:`) or `//` (reading `\` as
     `/`), must be an allowed target: empty (this document), `#fragment`, a path starting with exactly one `/`, or
     `https://` to a host in `supportHosts` with no userinfo or port.
 - **CSS deny list**, shared by inline CSS and stylesheets, matched on the text lower-cased with control characters
   removed, in this order: `@import`, `expression(`, `image-set(`, `-webkit-image-set(`, `src(` (they load from a plain
   string), `\` (an escape could spell any of them) and `<` (it could close a `<style>` the CSS is inlined into).
-  Inline CSS reports the first match (`url(` first); a stylesheet reports each as `<path> contains "<text>"`.
+  Inline CSS reports the first problem (a refused `url(` first); a stylesheet reports each as `<path> contains "<text>"`.
 - **Stylesheets** (`.css`, `.scss`) may use `url()` for local targets only. Each `url(` (any case) is read as CSS
   tokenizes it, with control characters removed: after optional whitespace, a quoted target runs to its matching
   quote and must be followed by optional whitespace and `)`; an unquoted one runs to `)` (trailing whitespace dropped)

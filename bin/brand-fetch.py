@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Vendored from pivotal-energy-solutions/axis bin/brand-fetch.py at commit c1a53aa84a; change it there, then copy it here.
+# Vendored from pivotal-energy-solutions/axis bin/brand-fetch.py at commit 519470d4d2; change it there, then copy it here.
 """brand-fetch.py - stdlib port of @pivotal-energy-solutions/brand's bin/brand-fetch.mjs.
 
 Pulls published brand files into axis at build or deploy time, never at runtime:
@@ -290,6 +290,7 @@ _DOCTYPE_HTML = re.compile(r"<!DOCTYPE html>", re.IGNORECASE | re.ASCII)
 # element a consumer inlines the CSS into). Matched on the text lower-cased, with control characters removed.
 CSS_DENIED = ["@import", "expression(", "image-set(", "-webkit-image-set(", "src(", "\\", "<"]
 _CSS_URL = re.compile(r"url\(", re.IGNORECASE | re.ASCII)
+_LOCAL_REFERENCE = re.compile(r"#[A-Za-z_][A-Za-z0-9_-]*\Z")
 _CSS_SPACE = " \t\n\r\f"
 
 
@@ -341,9 +342,14 @@ def _css_denied(css: str) -> list[str]:
 
 
 def _check_css(css: str, where: str) -> None:
-    """Inline CSS (a style attribute or element) may not load anything, so url( joins the list."""
-    flat = _CONTROL.sub("", css).lower()
-    bad = "url(" if "url(" in flat else next(iter(_css_denied(css)), None)
+    """Inline CSS (a style attribute or element, or any attribute holding url() such as an SVG fill) may not load
+    anything: its only url() targets are fragments in the same document, url(#id)."""
+    flat = _CONTROL.sub("", css)
+    if _CSS_URL.search(flat):
+        targets = _css_url_targets(flat)
+        if targets is None or not all(_LOCAL_REFERENCE.match(t) for t in targets):
+            raise PageRuleError(f'{where} contains "url("')
+    bad = next(iter(_css_denied(css)), None)
     if bad:
         raise PageRuleError(f"{where} contains {json.dumps(bad)}")
 
@@ -393,9 +399,14 @@ def _check_attribute(tag: str, name: str, raw: str, kind: str) -> None:
         if clean != PAGE_RULES["namespaces"][key]:
             raise PageRuleError(f'{name}="{clean}" on <{tag}> is not the expected namespace')
         return
+    if key == "charset" and clean.lower() != "utf-8":
+        raise PageRuleError(f'charset="{clean}" on <{tag}> is not utf-8')
     if key == "style":
         _check_css(value, f"the style attribute of <{tag}>")
         return
+    if _CSS_URL.search(clean):
+        # Any other attribute holding url( (an SVG fill or stroke) is CSS too: only url(#id).
+        _check_css(value, f"the {name} attribute of <{tag}>")
     if key in ("srcset", "imagesrcset"):
         targets = [(_JS_SPACES.split(_js_trim(c)) or [""])[0] for c in clean.split(",")]
     elif key == "ping":
@@ -413,6 +424,9 @@ def _tokenize_page(text: str, kind: str) -> None:
     """Strict: double-quoted attributes only, no comments, CDATA, processing instructions or other markup declarations
     (an SVG may open with one of the known XML declarations, a page with <!DOCTYPE html>), no < inside <style> or
     <title>. Anything it cannot account for fails; html.parser's leniency is not used on purpose."""
+    # ESC switches encodings in ISO-2022 decoders; a page is UTF-8 and has no use for one.
+    if "\x1b" in text:
+        raise PageRuleError("a raw ESC character")
     rules = _RULE_SETS[kind]
     i = 0
     if kind == "svg":
@@ -454,7 +468,10 @@ def _tokenize_page(text: str, kind: str) -> None:
             end = _TAG_END.match(text, i)
             if end:
                 i = end.end()
-                if tag in PAGE_RULES["rawText"] and not end.group(1):
+                # A browser ignores the slash on <style/> and <title/> and reads raw text up to the end tag.
+                if tag in PAGE_RULES["rawText"] and end.group(1):
+                    raise PageRuleError(f"a self-closing <{tag}/>")
+                if tag in PAGE_RULES["rawText"]:
                     close = text.find("<", i)
                     m = None if close == -1 else _END_TAG.match(text, close)
                     if not m or m.group(1).lower() != tag:
