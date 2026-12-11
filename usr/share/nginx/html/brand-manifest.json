@@ -1,0 +1,18 @@
+{
+  "version": "0.3.0",
+  "source": "dir",
+  "files": {
+    "404.html": {
+      "from": "pages/pivotal/404.html",
+      "sha256": "ee5a14575ad50b7a45f5dd3c0cac5efafbd5904101e9b8dd8329083b36927335"
+    },
+    "50x.html": {
+      "from": "pages/pivotal/50x.html",
+      "sha256": "447c566bbda18e96d80683180681292b3ce3474ace3fec576ccd9751a819c4d6"
+    },
+    "_maintenance.html": {
+      "from": "pages/pivotal/maintenance.html",
+      "sha256": "54f4038abde08716e0be4f8398c349f67ad01457c0283df665e3fbba763022c0"
+    }
+  }
+}

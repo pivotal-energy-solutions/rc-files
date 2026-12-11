@@ -1,0 +1,8 @@
+# Generated files: written only by bin/brand-fetch.sh from @pivotal-energy-solutions/brand. Do not edit them by hand;
+# change the tokens in pivotal-energy-solutions/pivotal-website (packages/brand), then re-run bin/brand-fetch.sh.
+# CI (.github/workflows/brand-check.yml) fails on a hand edit.
+/usr/share/nginx/html/404.html              @rh0dium
+/usr/share/nginx/html/50x.html              @rh0dium
+/usr/share/nginx/html/_maintenance.html     @rh0dium
+/usr/share/nginx/html/BRAND_VERSION         @rh0dium
+/usr/share/nginx/html/brand-manifest.json   @rh0dium

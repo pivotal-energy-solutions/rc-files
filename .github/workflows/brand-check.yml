@@ -1,0 +1,36 @@
+name: Brand check
+
+# The nginx error and maintenance pages (usr/share/nginx/html/{404,50x,_maintenance}.html) are generated from
+# @pivotal-energy-solutions/brand by bin/brand-fetch.sh. This fails when one was edited by hand, no longer matches
+# brand-manifest.json, or breaks the rules an error page must keep (size, inline logo, no external requests, no
+# deploy placeholder tokens). The failure names the file; change the tokens in
+# pivotal-energy-solutions/pivotal-website (packages/brand), then re-run bin/brand-fetch.sh.
+
+on:
+  push:
+    branches-ignore:
+      - master
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  brand:
+    name: Generated error pages are unedited
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Pages match the brand manifest
+        run: python bin/brand-fetch.py --check usr/share/nginx/html
+
+      - name: Pages work with the app down
+        run: python bin/check-error-pages.py usr/share/nginx/html
+
+      - name: The page checker's own tests
+        run: python -m unittest discover -s bin -p 'test_*.py'

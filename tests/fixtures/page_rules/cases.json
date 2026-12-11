@@ -1,0 +1,1376 @@
+{
+  "cases": [
+    {
+      "name": "a minimal page",
+      "path": "page.html",
+      "expect": "accept",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><p>Hello</p></main>\n</body>\n</html>\n"
+    },
+    {
+      "name": "local, fragment, empty and support links",
+      "path": "page.html",
+      "expect": "accept",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><a href=\"/\">Home</a><a href=\"#top\">Top</a><a href=\"\">Retry</a><a href=\"https://support.pivotalenergysolutions.com\">Help</a><a href=\"https://support.pivotalenergysolutions.com/hc/en-us?x=1#y\">Help</a></main>\n</body>\n</html>\n"
+    },
+    {
+      "name": "favicon links",
+      "path": "page.html",
+      "expect": "accept",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<link rel=\"icon\" type=\"image/png\" sizes=\"32x32\" href=\"/favicon-32x32.png\">\n<link rel=\"manifest\" href=\"/site.webmanifest\">\n<title>Error 500</title>\n</head>\n<body>\n<main></main>\n</body>\n</html>\n"
+    },
+    {
+      "name": "known character references",
+      "path": "page.html",
+      "expect": "accept",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><p>We&#39;re &copy; &amp; &#x2014; &mdash;</p></main>\n</body>\n</html>\n"
+    },
+    {
+      "name": "an inline svg with its namespace",
+      "path": "page.html",
+      "expect": "accept",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><svg class=\"logo\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\" role=\"img\" aria-label=\"Logo\"><path d=\"M0 0H10\"/></svg></main>\n</body>\n</html>\n"
+    },
+    {
+      "name": "a minimal svg",
+      "path": "logo.svg",
+      "expect": "accept",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><path fill=\"#000\" d=\"M0 0H10V10Z\"/></svg>\n"
+    },
+    {
+      "name": "an svg with an XML declaration and a style element",
+      "path": "logo.svg",
+      "expect": "accept",
+      "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><defs><style>.a{fill:#fff}</style></defs><path class=\"a\" d=\"M0 0\"/></svg>\n"
+    },
+    {
+      "name": "a stylesheet with a relative font url",
+      "path": "skin.css",
+      "expect": "accept",
+      "body": "@font-face { font-family: \"InterVariable\"; src: url(\"../fonts/InterVariable.woff2\") format(\"woff2\"); }\n"
+    },
+    {
+      "name": "scss without imports",
+      "path": "_skin.scss",
+      "expect": "accept",
+      "body": "$light: (\n  primary: #bf0d25,\n);\n"
+    },
+    {
+      "name": "a script element",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><script>void 0</script></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: the tag <script> is not allowed"
+      ]
+    },
+    {
+      "name": "an upper-case script element",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><SCRIPT>void 0</SCRIPT></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: the tag <SCRIPT> is not allowed"
+      ]
+    },
+    {
+      "name": "an event handler attribute",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><a href=\"#\" onclick=\"void 0\">x</a></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: the attribute onclick on <a> is not allowed"
+      ]
+    },
+    {
+      "name": "an event handler on an inline svg",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><svg onload=\"void 0\"></svg></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: the attribute onload on <svg> is not allowed"
+      ]
+    },
+    {
+      "name": "a javascript: link",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><a href=\"javascript:void(0)\">x</a></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: href=\"javascript:void(0)\" on <a> leaves the site"
+      ]
+    },
+    {
+      "name": "a mixed-case javascript: link",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><a href=\"JavaScript:location.reload()\">x</a></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: href=\"JavaScript:location.reload()\" on <a> leaves the site"
+      ]
+    },
+    {
+      "name": "javascript: with a hex reference",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><a href=\"jav&#x61;script:void(0)\">x</a></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: href=\"javascript:void(0)\" on <a> leaves the site"
+      ]
+    },
+    {
+      "name": "javascript: split by a tab reference",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><a href=\"java&#9;script:void(0)\">x</a></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: href=\"javascript:void(0)\" on <a> leaves the site"
+      ]
+    },
+    {
+      "name": "javascript: with a decimal reference",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><a href=\"&#106;avascript:void(0)\">x</a></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: href=\"javascript:void(0)\" on <a> leaves the site"
+      ]
+    },
+    {
+      "name": "javascript: split by a newline",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><a href=\" java\nscript:x\">x</a></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: href=\"javascript:x\" on <a> leaves the site"
+      ]
+    },
+    {
+      "name": "an iframe",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><iframe></iframe></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: the tag <iframe> is not allowed"
+      ]
+    },
+    {
+      "name": "an iframe with srcdoc",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><iframe srcdoc=\"x\"></iframe></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: the tag <iframe> is not allowed"
+      ]
+    },
+    {
+      "name": "an object",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><object></object></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: the tag <object> is not allowed"
+      ]
+    },
+    {
+      "name": "an embed",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><embed></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: the tag <embed> is not allowed"
+      ]
+    },
+    {
+      "name": "foreignObject in an inline svg",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><svg><foreignObject></foreignObject></svg></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: the tag <foreignObject> is not allowed"
+      ]
+    },
+    {
+      "name": "math",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><math><mi>x</mi></math></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: the tag <math> is not allowed"
+      ]
+    },
+    {
+      "name": "srcdoc on an allowed tag",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><div srcdoc=\"x\">x</div></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: the attribute srcdoc on <div> is not allowed"
+      ]
+    },
+    {
+      "name": "a meta refresh to another host",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta http-equiv=\"refresh\" content=\"0; url=https://evil.example/\">\n<title>Error 500</title>\n</head>\n<body>\n<main></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: <meta> has http-equiv: no <meta http-equiv> is allowed"
+      ]
+    },
+    {
+      "name": "a meta refresh to this site",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta http-equiv=\"refresh\" content=\"30; url=/\">\n<title>Error 500</title>\n</head>\n<body>\n<main></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: <meta> has http-equiv: no <meta http-equiv> is allowed"
+      ]
+    },
+    {
+      "name": "a meta refresh with a quoted > before http-equiv",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta data-x=\">\" http-equiv=\"refresh\" content=\"0; url=https://evil.example/\">\n<title>Error 500</title>\n</head>\n<body>\n<main></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: the attribute data-x on <meta> is not allowed"
+      ]
+    },
+    {
+      "name": "a meta refresh with content= inside another attribute name",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta http-equiv=\"refresh\" data-content=\"5\" content=\"0; url=https://evil.example/\">\n<title>Error 500</title>\n</head>\n<body>\n<main></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: <meta> has http-equiv: no <meta http-equiv> is allowed"
+      ]
+    },
+    {
+      "name": "a meta refresh without url=",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta http-equiv=\"refresh\" content=\"0; https://evil.example/\">\n<title>Error 500</title>\n</head>\n<body>\n<main></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: <meta> has http-equiv: no <meta http-equiv> is allowed"
+      ]
+    },
+    {
+      "name": "a meta refresh with a quoted target",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta http-equiv=\"refresh\" content=\"0; URL = 'https://evil.example/'\">\n<title>Error 500</title>\n</head>\n<body>\n<main></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: <meta> has http-equiv: no <meta http-equiv> is allowed"
+      ]
+    },
+    {
+      "name": "an unparseable meta refresh",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta http-equiv=\"refresh\" content=\"soon; url=/\">\n<title>Error 500</title>\n</head>\n<body>\n<main></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: <meta> has http-equiv: no <meta http-equiv> is allowed"
+      ]
+    },
+    {
+      "name": "a no-cache meta http-equiv",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta http-equiv=\"Cache-Control\" content=\"no-cache, no-store, must-revalidate\">\n<title>Error 500</title>\n</head>\n<body>\n<main></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: <meta> has http-equiv: no <meta http-equiv> is allowed"
+      ]
+    },
+    {
+      "name": "a repeated http-equiv",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta http-equiv=\"x\" content=\"1\" http-equiv=\"refresh\" content=\"0; url=https://evil.example/\">\n<title>Error 500</title>\n</head>\n<body>\n<main></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: <meta> has http-equiv: no <meta http-equiv> is allowed"
+      ]
+    },
+    {
+      "name": "a mailto link",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><a href=\"mailto:x@example.com\">x</a></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: href=\"mailto:x@example.com\" on <a> leaves the site"
+      ]
+    },
+    {
+      "name": "a data: URL",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><a href=\"data:text/html,x\">x</a></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: href=\"data:text/html,x\" on <a> leaves the site"
+      ]
+    },
+    {
+      "name": "http to the support host",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><a href=\"http://support.pivotalenergysolutions.com\">x</a></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: href=\"http://support.pivotalenergysolutions.com\" on <a> leaves the site"
+      ]
+    },
+    {
+      "name": "a look-alike support host",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><a href=\"https://support.pivotalenergysolutions.com.evil.example/\">x</a></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: href=\"https://support.pivotalenergysolutions.com.evil.example/\" on <a> leaves the site"
+      ]
+    },
+    {
+      "name": "userinfo before another host",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><a href=\"https://support.pivotalenergysolutions.com@evil.example/\">x</a></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: href=\"https://support.pivotalenergysolutions.com@evil.example/\" on <a> leaves the site"
+      ]
+    },
+    {
+      "name": "the support host on another port",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><a href=\"https://support.pivotalenergysolutions.com:8443/\">x</a></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: href=\"https://support.pivotalenergysolutions.com:8443/\" on <a> leaves the site"
+      ]
+    },
+    {
+      "name": "https to another host",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><a href=\"https://evil.example/\">x</a></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: href=\"https://evil.example/\" on <a> leaves the site"
+      ]
+    },
+    {
+      "name": "a protocol-relative URL",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><a href=\"//evil.example/\">x</a></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: href=\"//evil.example/\" on <a> leaves the site"
+      ]
+    },
+    {
+      "name": "slash backslash",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><a href=\"/\\evil.example/\">x</a></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: href=\"/\\evil.example/\" on <a> leaves the site"
+      ]
+    },
+    {
+      "name": "two backslashes",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><a href=\"\\\\evil.example/\">x</a></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: href=\"\\\\evil.example/\" on <a> leaves the site"
+      ]
+    },
+    {
+      "name": "backslash slash",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><a href=\"\\/evil.example/\">x</a></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: href=\"\\/evil.example/\" on <a> leaves the site"
+      ]
+    },
+    {
+      "name": "an encoded protocol-relative URL",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><a href=\"&#47;&#47;evil.example/\">x</a></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: href=\"//evil.example/\" on <a> leaves the site"
+      ]
+    },
+    {
+      "name": "a relative path without a leading slash",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><a href=\"x.png\">x</a></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: href=\"x.png\" on <a> leaves the site"
+      ]
+    },
+    {
+      "name": "a repeated attribute (browsers keep the first)",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><a href=\"/\" HREF=\"https://evil.example/\">x</a></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: <a> repeats the attribute HREF"
+      ]
+    },
+    {
+      "name": "a repeated attribute with the same value",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><a href=\"/\" href=\"/\">x</a></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: <a> repeats the attribute href"
+      ]
+    },
+    {
+      "name": "imagesrcset",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<link rel=\"preload\" imagesrcset=\"https://evil.example/x.png 1x\">\n<title>Error 500</title>\n</head>\n<body>\n<main></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: the attribute imagesrcset on <link> is not allowed"
+      ]
+    },
+    {
+      "name": "ping",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><a href=\"/\" ping=\"https://evil.example/\">x</a></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: the attribute ping on <a> is not allowed"
+      ]
+    },
+    {
+      "name": "formaction",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><a href=\"/\" formaction=\"https://evil.example/\">x</a></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: the attribute formaction on <a> is not allowed"
+      ]
+    },
+    {
+      "name": "background",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><div background=\"https://evil.example/x.png\">x</div></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: the attribute background on <div> is not allowed"
+      ]
+    },
+    {
+      "name": "lowsrc",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><div lowsrc=\"https://evil.example/x.png\">x</div></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: the attribute lowsrc on <div> is not allowed"
+      ]
+    },
+    {
+      "name": "cite",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><p cite=\"https://evil.example/\">x</p></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: the attribute cite on <p> is not allowed"
+      ]
+    },
+    {
+      "name": "longdesc",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><div longdesc=\"//evil.example/\">x</div></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: the attribute longdesc on <div> is not allowed"
+      ]
+    },
+    {
+      "name": "manifest",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><div manifest=\"https://evil.example/x.appcache\">x</div></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: the attribute manifest on <div> is not allowed"
+      ]
+    },
+    {
+      "name": "icon",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><div icon=\"https://evil.example/x.png\">x</div></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: the attribute icon on <div> is not allowed"
+      ]
+    },
+    {
+      "name": "a data- attribute with a URL",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><div data-x=\"//evil.example/\">x</div></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: the attribute data-x on <div> is not allowed"
+      ]
+    },
+    {
+      "name": "an unknown element with a URL attribute",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><x-widget anything=\"https://evil.example/\">x</x-widget></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: the tag <x-widget> is not allowed"
+      ]
+    },
+    {
+      "name": "an img",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><img src=\"/x.png\"></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: the tag <img> is not allowed"
+      ]
+    },
+    {
+      "name": "a stylesheet link to another host",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<link rel=\"stylesheet\" href=\"//evil.example/x.css\">\n<title>Error 500</title>\n</head>\n<body>\n<main></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: href=\"//evil.example/x.css\" on <link> leaves the site"
+      ]
+    },
+    {
+      "name": "an inline style attribute",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><p style=\"background:u&#114;l(https://evil.example/x.png)\">x</p></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: the attribute style on <p> is not allowed"
+      ]
+    },
+    {
+      "name": "a wrong svg namespace",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><svg xmlns=\"https://evil.example/\"></svg></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: xmlns=\"https://evil.example/\" on <svg> is not the expected namespace"
+      ]
+    },
+    {
+      "name": "an unquoted attribute",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><a href=/x>x</a></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: a malformed attribute in <a> (only name=\"value\" is allowed)"
+      ]
+    },
+    {
+      "name": "a single-quoted attribute",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><a href='/x'>x</a></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: a malformed attribute in <a> (only name=\"value\" is allowed)"
+      ]
+    },
+    {
+      "name": "an attribute without a value",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><div hidden>x</div></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: a malformed attribute in <div> (only name=\"value\" is allowed)"
+      ]
+    },
+    {
+      "name": "attributes without whitespace between them",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><a href=\"/\"class=\"x\">x</a></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: a malformed attribute in <a> (only name=\"value\" is allowed)"
+      ]
+    },
+    {
+      "name": "an unterminated tag",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\"><body><a href=\"/\"",
+      "problems": [
+        "page.html fails the page rules: a malformed attribute in <a> (only name=\"value\" is allowed)"
+      ]
+    },
+    {
+      "name": "a malformed end tag",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><a href=\"/\">x</a</main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: a malformed end tag"
+      ]
+    },
+    {
+      "name": "a url() in a style element",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<style>body{background:url(https://evil.example/x.png)}</style>\n<title>Error 500</title>\n</head>\n<body>\n<main></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: <style> contains \"url(\""
+      ]
+    },
+    {
+      "name": "a local url() in a style element",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<style>body{background:url(/x.png)}</style>\n<title>Error 500</title>\n</head>\n<body>\n<main></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: <style> contains \"url(\""
+      ]
+    },
+    {
+      "name": "an @import in a style element",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<style>@import 'x.css';</style>\n<title>Error 500</title>\n</head>\n<body>\n<main></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: <style> contains \"@import\""
+      ]
+    },
+    {
+      "name": "expression() in a style element",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<style>p{width:expression(1)}</style>\n<title>Error 500</title>\n</head>\n<body>\n<main></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: <style> contains \"expression(\""
+      ]
+    },
+    {
+      "name": "a CSS escape in a style element",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<style>p{background:u\\72l(x)}</style>\n<title>Error 500</title>\n</head>\n<body>\n<main></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: <style> contains \"\\\\\""
+      ]
+    },
+    {
+      "name": "a < inside a style element",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<style>p{}</p><script>void 0</script></style>\n<title>Error 500</title>\n</head>\n<body>\n<main></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: a < inside <style>"
+      ]
+    },
+    {
+      "name": "a < inside the title",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\"><head><title>a<b>c</b></title></head></html>\n",
+      "problems": [
+        "page.html fails the page rules: a < inside <title>"
+      ]
+    },
+    {
+      "name": "a comment",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><!-- x --></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: a comment"
+      ]
+    },
+    {
+      "name": "a comment hiding markup",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><!--<a href=\"/\">--><img src=x onerror=void(0)></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: a comment"
+      ]
+    },
+    {
+      "name": "a CDATA section",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><![CDATA[x]]></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: a CDATA section"
+      ]
+    },
+    {
+      "name": "a processing instruction",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><?php x ?></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: a markup declaration or processing instruction"
+      ]
+    },
+    {
+      "name": "a markup declaration",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><!ENTITY x \"y\"></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: a markup declaration or processing instruction"
+      ]
+    },
+    {
+      "name": "a doctype that is not html",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE svg>\n<html lang=\"en\"></html>\n",
+      "problems": [
+        "page.html fails the page rules: a markup declaration or processing instruction"
+      ]
+    },
+    {
+      "name": "a stray <",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><p>a < b</p></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: a stray <"
+      ]
+    },
+    {
+      "name": "a raw &",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><p>Tom & Jerry</p></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: a raw & in text"
+      ]
+    },
+    {
+      "name": "an unknown named reference",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><p>&foo;</p></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: the unknown reference &foo; in text"
+      ]
+    },
+    {
+      "name": "a NUL reference",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><p>&#0;</p></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: an invalid reference in text"
+      ]
+    },
+    {
+      "name": "a reference without its semicolon",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><p>&copy 2026</p></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: a raw & in text"
+      ]
+    },
+    {
+      "name": "invalid UTF-8",
+      "path": "page.html",
+      "expect": "reject",
+      "body_hex": "3c703efffe0a",
+      "problems": [
+        "page.html is not valid UTF-8"
+      ]
+    },
+    {
+      "name": "an svg event handler",
+      "path": "logo.svg",
+      "expect": "reject",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\" onload=\"void 0\"><rect width=\"10\" height=\"10\"/></svg>\n",
+      "problems": [
+        "logo.svg fails the page rules: the attribute onload on <svg> is not allowed"
+      ]
+    },
+    {
+      "name": "a script in an svg",
+      "path": "logo.svg",
+      "expect": "reject",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><script>void 0</script></svg>\n",
+      "problems": [
+        "logo.svg fails the page rules: the tag <script> is not allowed"
+      ]
+    },
+    {
+      "name": "an svg link",
+      "path": "logo.svg",
+      "expect": "reject",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><a xlink:href=\"javascript:void(0)\"><rect width=\"1\" height=\"1\"/></a></svg>\n",
+      "problems": [
+        "logo.svg fails the page rules: the tag <a> is not allowed"
+      ]
+    },
+    {
+      "name": "an svg use",
+      "path": "logo.svg",
+      "expect": "reject",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><use href=\"#a\"/></svg>\n",
+      "problems": [
+        "logo.svg fails the page rules: the tag <use> is not allowed"
+      ]
+    },
+    {
+      "name": "an svg image",
+      "path": "logo.svg",
+      "expect": "reject",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><image href=\"https://evil.example/x.png\"/></svg>\n",
+      "problems": [
+        "logo.svg fails the page rules: the tag <image> is not allowed"
+      ]
+    },
+    {
+      "name": "foreignObject in an svg",
+      "path": "logo.svg",
+      "expect": "reject",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><foreignObject></foreignObject></svg>\n",
+      "problems": [
+        "logo.svg fails the page rules: the tag <foreignObject> is not allowed"
+      ]
+    },
+    {
+      "name": "a url() in an svg style element",
+      "path": "logo.svg",
+      "expect": "reject",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><style>.a{fill:url(https://evil.example/x)}</style></svg>\n",
+      "problems": [
+        "logo.svg fails the page rules: <style> contains \"url(\""
+      ]
+    },
+    {
+      "name": "an encoded < in an svg style element",
+      "path": "logo.svg",
+      "expect": "reject",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><style>.a{}&lt;/style&gt;</style></svg>\n",
+      "problems": [
+        "logo.svg fails the page rules: <style> contains \"<\""
+      ]
+    },
+    {
+      "name": "a url() in an svg style attribute",
+      "path": "logo.svg",
+      "expect": "reject",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\" style=\"fill:url(//evil.example/x)\"></svg>\n",
+      "problems": [
+        "logo.svg fails the page rules: the style attribute of <svg> contains \"url(\""
+      ]
+    },
+    {
+      "name": "a comment in an svg",
+      "path": "logo.svg",
+      "expect": "reject",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><!-- x --></svg>\n",
+      "problems": [
+        "logo.svg fails the page rules: a comment"
+      ]
+    },
+    {
+      "name": "an unknown XML declaration",
+      "path": "logo.svg",
+      "expect": "reject",
+      "body": "<?xml version=\"1.0\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"></svg>\n",
+      "problems": [
+        "logo.svg fails the page rules: a markup declaration or processing instruction"
+      ]
+    },
+    {
+      "name": "an XML declaration after the start",
+      "path": "logo.svg",
+      "expect": "reject",
+      "body": "\n<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"></svg>\n",
+      "problems": [
+        "logo.svg fails the page rules: a markup declaration or processing instruction"
+      ]
+    },
+    {
+      "name": "a doctype in an svg",
+      "path": "logo.svg",
+      "expect": "reject",
+      "body": "<!DOCTYPE svg>\n<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"></svg>\n",
+      "problems": [
+        "logo.svg fails the page rules: a markup declaration or processing instruction"
+      ]
+    },
+    {
+      "name": "an @import in a stylesheet",
+      "path": "skin.css",
+      "expect": "reject",
+      "body": "@import \"x.css\";\n.a{}\n",
+      "problems": [
+        "skin.css contains \"@import\""
+      ]
+    },
+    {
+      "name": "an absolute url() in a stylesheet",
+      "path": "skin.css",
+      "expect": "reject",
+      "body": ".a{background:url(https://evil.example/x.png)}\n",
+      "problems": [
+        "skin.css loads https://evil.example/x.png with url()"
+      ]
+    },
+    {
+      "name": "a protocol-relative url() in a stylesheet",
+      "path": "skin.css",
+      "expect": "reject",
+      "body": ".a{background:url('//evil.example/x.png')}\n",
+      "problems": [
+        "skin.css loads //evil.example/x.png with url()"
+      ]
+    },
+    {
+      "name": "a data: url() in a stylesheet",
+      "path": "skin.css",
+      "expect": "reject",
+      "body": ".a{background:url(data:image/png;base64,AAAA)}\n",
+      "problems": [
+        "skin.css loads data:image/png;base64,AAAA with url()"
+      ]
+    },
+    {
+      "name": "an @import in scss",
+      "path": "_skin.scss",
+      "expect": "reject",
+      "body": "@import \"x\";\n",
+      "problems": [
+        "_skin.scss contains \"@import\""
+      ]
+    },
+    {
+      "name": "a CSS-escaped url( in a stylesheet",
+      "path": "skin.css",
+      "expect": "reject",
+      "body": ".a{background:\\75rl(https://evil.example/x.png)}\n",
+      "problems": [
+        "skin.css contains \"\\\\\""
+      ]
+    },
+    {
+      "name": "a CSS-escaped @import in a stylesheet",
+      "path": "skin.css",
+      "expect": "reject",
+      "body": "@\\69mport \"https://evil.example/x.css\";\n",
+      "problems": [
+        "skin.css contains \"\\\\\""
+      ]
+    },
+    {
+      "name": "image-set() in a stylesheet",
+      "path": "skin.css",
+      "expect": "reject",
+      "body": ".a{background:image-set(\"https://evil.example/x.png\" 1x)}\n",
+      "problems": [
+        "skin.css contains \"image-set(\""
+      ]
+    },
+    {
+      "name": "-webkit-image-set() in scss",
+      "path": "_skin.scss",
+      "expect": "reject",
+      "body": ".a{background:-webkit-image-set(\"//evil.example/x.png\" 1x)}\n",
+      "problems": [
+        "_skin.scss contains \"image-set(\"",
+        "_skin.scss contains \"-webkit-image-set(\""
+      ]
+    },
+    {
+      "name": "image-set( in a page style element",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<style>p{background:image-set(\"/x.png\" 1x)}</style>\n<title>Error 500</title>\n</head>\n<body>\n<main></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: <style> contains \"image-set(\""
+      ]
+    },
+    {
+      "name": "image-set( in an svg style attribute",
+      "path": "logo.svg",
+      "expect": "reject",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\" style=\"fill:image-set('/x.png')\"></svg>\n",
+      "problems": [
+        "logo.svg fails the page rules: the style attribute of <svg> contains \"image-set(\""
+      ]
+    },
+    {
+      "name": "image-set( in an svg style element",
+      "path": "logo.svg",
+      "expect": "reject",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><style>.a{fill:image-set(\"/x\")}</style></svg>\n",
+      "problems": [
+        "logo.svg fails the page rules: <style> contains \"image-set(\""
+      ]
+    },
+    {
+      "name": "-webkit-image-set( in a page style element",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<style>p{background:-webkit-image-set(\"/x.png\" 1x)}</style>\n<title>Error 500</title>\n</head>\n<body>\n<main></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: <style> contains \"image-set(\""
+      ]
+    },
+    {
+      "name": "-webkit-image-set( in an svg style attribute",
+      "path": "logo.svg",
+      "expect": "reject",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\" style=\"fill:-webkit-image-set('/x.png')\"></svg>\n",
+      "problems": [
+        "logo.svg fails the page rules: the style attribute of <svg> contains \"image-set(\""
+      ]
+    },
+    {
+      "name": "-webkit-image-set( in an svg style element",
+      "path": "logo.svg",
+      "expect": "reject",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><style>.a{fill:-webkit-image-set(\"/x\")}</style></svg>\n",
+      "problems": [
+        "logo.svg fails the page rules: <style> contains \"image-set(\""
+      ]
+    },
+    {
+      "name": "src( in a page style element",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<style>p{background:src(\"/x.png\" 1x)}</style>\n<title>Error 500</title>\n</head>\n<body>\n<main></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: <style> contains \"src(\""
+      ]
+    },
+    {
+      "name": "src( in an svg style attribute",
+      "path": "logo.svg",
+      "expect": "reject",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\" style=\"fill:src('/x.png')\"></svg>\n",
+      "problems": [
+        "logo.svg fails the page rules: the style attribute of <svg> contains \"src(\""
+      ]
+    },
+    {
+      "name": "src( in an svg style element",
+      "path": "logo.svg",
+      "expect": "reject",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><style>.a{fill:src(\"/x\")}</style></svg>\n",
+      "problems": [
+        "logo.svg fails the page rules: <style> contains \"src(\""
+      ]
+    },
+    {
+      "name": "src() in a stylesheet",
+      "path": "skin.css",
+      "expect": "reject",
+      "body": "@font-face{font-family:x;src:src(\"/x.woff2\")}\n",
+      "problems": [
+        "skin.css contains \"src(\""
+      ]
+    },
+    {
+      "name": "a quoted url() with a ) before the real end",
+      "path": "skin.css",
+      "expect": "reject",
+      "body": ".a{background:url(\"https://evil.example/a)b.png\")}\n",
+      "problems": [
+        "skin.css loads https://evil.example/a)b.png with url()"
+      ]
+    },
+    {
+      "name": "a quoted url() with a ) before the real end, single quotes",
+      "path": "skin.css",
+      "expect": "reject",
+      "body": ".a{background:url( 'https://evil.example/a)b.png' )}\n",
+      "problems": [
+        "skin.css loads https://evil.example/a)b.png with url()"
+      ]
+    },
+    {
+      "name": "an unterminated quoted url()",
+      "path": "skin.css",
+      "expect": "reject",
+      "body": ".a{background:url(\"/x.png}\n",
+      "problems": [
+        "skin.css has a url() that cannot be read"
+      ]
+    },
+    {
+      "name": "an unquoted url() with inner whitespace",
+      "path": "skin.css",
+      "expect": "reject",
+      "body": ".a{background:url(/x y)}\n",
+      "problems": [
+        "skin.css has a url() that cannot be read"
+      ]
+    },
+    {
+      "name": "an unquoted url() never closed",
+      "path": "skin.css",
+      "expect": "reject",
+      "body": ".a{background:url(/x.png}\n",
+      "problems": [
+        "skin.css has a url() that cannot be read"
+      ]
+    },
+    {
+      "name": "a url() with a quote and more after it",
+      "path": "skin.css",
+      "expect": "reject",
+      "body": ".a{background:url(\"/x\" y)}\n",
+      "problems": [
+        "skin.css has a url() that cannot be read"
+      ]
+    },
+    {
+      "name": "a less-than sign in a stylesheet",
+      "path": "skin.css",
+      "expect": "reject",
+      "body": "/* </style><b> */\n.a{}\n",
+      "problems": [
+        "skin.css contains \"<\""
+      ]
+    },
+    {
+      "name": "a quoted and an unquoted relative url()",
+      "path": "skin.css",
+      "expect": "accept",
+      "body": ".a{background:url( '/x.png' )}\n.b{background:URL(../y.png)}\n"
+    },
+    {
+      "name": "a self-closing style element",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html><html><head><style/>body{background:url(https://evil.example/x.png)}</style></head></html>",
+      "problems": [
+        "page.html fails the page rules: a self-closing <style/>"
+      ]
+    },
+    {
+      "name": "a self-closing style element in an inline svg",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><svg><p><style/>p{background:url(https://evil.example/x.png)}</style></p></svg></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: a self-closing <style/>"
+      ]
+    },
+    {
+      "name": "a self-closing title element",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html><html><head><title/>x</title></head></html>",
+      "problems": [
+        "page.html fails the page rules: a self-closing <title/>"
+      ]
+    },
+    {
+      "name": "a self-closing style element in an svg",
+      "path": "logo.svg",
+      "expect": "reject",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><style/>.a{fill:url(https://evil.example/x)}</style></svg>\n",
+      "problems": [
+        "logo.svg fails the page rules: a self-closing <style/>"
+      ]
+    },
+    {
+      "name": "url() to another host in a fill attribute",
+      "path": "logo.svg",
+      "expect": "reject",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><path fill=\"url(https://evil.example/p.svg#g)\" d=\"M0 0\"/></svg>\n",
+      "problems": [
+        "logo.svg fails the page rules: the fill attribute of <path> contains \"url(\""
+      ]
+    },
+    {
+      "name": "an encoded url() in a fill attribute",
+      "path": "logo.svg",
+      "expect": "reject",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><path fill=\"u&#114;l(//evil.example/p.svg#g)\" d=\"M0 0\"/></svg>\n",
+      "problems": [
+        "logo.svg fails the page rules: the fill attribute of <path> contains \"url(\""
+      ]
+    },
+    {
+      "name": "url() to a local file in a fill attribute",
+      "path": "logo.svg",
+      "expect": "reject",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><path fill=\"url(/p.svg#g)\" d=\"M0 0\"/></svg>\n",
+      "problems": [
+        "logo.svg fails the page rules: the fill attribute of <path> contains \"url(\""
+      ]
+    },
+    {
+      "name": "url() to another host in an inline svg fill",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><svg><path fill=\"url(https://evil.example/p.svg#g)\" d=\"M0 0\"/></svg></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: the fill attribute of <path> contains \"url(\""
+      ]
+    },
+    {
+      "name": "url(#id) in a fill attribute",
+      "path": "logo.svg",
+      "expect": "accept",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><path fill=\"url(#g)\" d=\"M0 0\"/><path fill=\"url( '#g-2' )\" d=\"M0 0\"/></svg>\n"
+    },
+    {
+      "name": "url(#id) in a style attribute and element",
+      "path": "logo.svg",
+      "expect": "accept",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><style>.a{fill:url(#g)}</style><path style=\"fill:url(&quot;#g&quot;)\" d=\"M0 0\"/></svg>\n"
+    },
+    {
+      "name": "meta charset UTF-8 in capitals",
+      "path": "page.html",
+      "expect": "accept",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"UTF-8\"><title>x</title></head></html>\n"
+    },
+    {
+      "name": "meta charset other than utf-8",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"iso-2022-jp\"><title>x</title></head></html>\n",
+      "problems": [
+        "page.html fails the page rules: charset=\"iso-2022-jp\" on <meta> is not utf-8"
+      ]
+    },
+    {
+      "name": "an empty meta charset",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"\"><title>x</title></head></html>\n",
+      "problems": [
+        "page.html fails the page rules: charset=\"\" on <meta> is not utf-8"
+      ]
+    },
+    {
+      "name": "a raw ESC in page text",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><p>a\u001b$Bb</p></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: a raw ESC character"
+      ]
+    },
+    {
+      "name": "a raw ESC in an attribute",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><p class=\"a\u001b(Jb\">x</p></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: a raw ESC character"
+      ]
+    },
+    {
+      "name": "a raw ESC in an svg",
+      "path": "logo.svg",
+      "expect": "reject",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><path d=\"M0\u001b 0\"/></svg>\n",
+      "problems": [
+        "logo.svg fails the page rules: a raw ESC character"
+      ]
+    },
+    {
+      "name": "an encoded url( in an inline svg style element",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error 500</title>\n</head>\n<body>\n<main><svg xmlns=\"http://www.w3.org/2000/svg\"><style>.a{fill:u&#114;l(https://evil.example/x)}</style></svg></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: <style> contains \"url(\""
+      ]
+    },
+    {
+      "name": "an encoded @import in a page style element",
+      "path": "page.html",
+      "expect": "reject",
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<style>&#64;import \"x.css\";</style>\n<title>Error 500</title>\n</head>\n<body>\n<main></main>\n</body>\n</html>\n",
+      "problems": [
+        "page.html fails the page rules: <style> contains \"@import\""
+      ]
+    },
+    {
+      "name": "dist assets/apex/favicon.svg",
+      "path": "assets/apex/favicon.svg",
+      "body_file": "accept/assets/apex/favicon.svg",
+      "expect": "accept"
+    },
+    {
+      "name": "dist assets/apex/logo-dark.svg",
+      "path": "assets/apex/logo-dark.svg",
+      "body_file": "accept/assets/apex/logo-dark.svg",
+      "expect": "accept"
+    },
+    {
+      "name": "dist assets/apex/logo.svg",
+      "path": "assets/apex/logo.svg",
+      "body_file": "accept/assets/apex/logo.svg",
+      "expect": "accept"
+    },
+    {
+      "name": "dist assets/home-innovation/favicon.svg",
+      "path": "assets/home-innovation/favicon.svg",
+      "body_file": "accept/assets/home-innovation/favicon.svg",
+      "expect": "accept"
+    },
+    {
+      "name": "dist assets/home-innovation/logo-dark.svg",
+      "path": "assets/home-innovation/logo-dark.svg",
+      "body_file": "accept/assets/home-innovation/logo-dark.svg",
+      "expect": "accept"
+    },
+    {
+      "name": "dist assets/home-innovation/logo.svg",
+      "path": "assets/home-innovation/logo.svg",
+      "body_file": "accept/assets/home-innovation/logo.svg",
+      "expect": "accept"
+    },
+    {
+      "name": "dist assets/neea/favicon.svg",
+      "path": "assets/neea/favicon.svg",
+      "body_file": "accept/assets/neea/favicon.svg",
+      "expect": "accept"
+    },
+    {
+      "name": "dist assets/pivotal/favicon.svg",
+      "path": "assets/pivotal/favicon.svg",
+      "body_file": "accept/assets/pivotal/favicon.svg",
+      "expect": "accept"
+    },
+    {
+      "name": "dist assets/pivotal/logo-dark.svg",
+      "path": "assets/pivotal/logo-dark.svg",
+      "body_file": "accept/assets/pivotal/logo-dark.svg",
+      "expect": "accept"
+    },
+    {
+      "name": "dist assets/pivotal/logo.svg",
+      "path": "assets/pivotal/logo.svg",
+      "body_file": "accept/assets/pivotal/logo.svg",
+      "expect": "accept"
+    },
+    {
+      "name": "dist pages/pivotal/404.html",
+      "path": "pages/pivotal/404.html",
+      "body_file": "accept/pages/pivotal/404.html",
+      "expect": "accept"
+    },
+    {
+      "name": "dist pages/pivotal/50x.html",
+      "path": "pages/pivotal/50x.html",
+      "body_file": "accept/pages/pivotal/50x.html",
+      "expect": "accept"
+    },
+    {
+      "name": "dist pages/pivotal/maintenance.html",
+      "path": "pages/pivotal/maintenance.html",
+      "body_file": "accept/pages/pivotal/maintenance.html",
+      "expect": "accept"
+    }
+  ]
+}
