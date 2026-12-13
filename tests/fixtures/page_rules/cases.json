@@ -1355,6 +1355,60 @@
       "expect": "accept"
     },
     {
+      "name": "dist pages/apex/404.html",
+      "path": "pages/apex/404.html",
+      "body_file": "accept/pages/apex/404.html",
+      "expect": "accept"
+    },
+    {
+      "name": "dist pages/apex/50x.html",
+      "path": "pages/apex/50x.html",
+      "body_file": "accept/pages/apex/50x.html",
+      "expect": "accept"
+    },
+    {
+      "name": "dist pages/apex/maintenance.html",
+      "path": "pages/apex/maintenance.html",
+      "body_file": "accept/pages/apex/maintenance.html",
+      "expect": "accept"
+    },
+    {
+      "name": "dist pages/home-innovation/404.html",
+      "path": "pages/home-innovation/404.html",
+      "body_file": "accept/pages/home-innovation/404.html",
+      "expect": "accept"
+    },
+    {
+      "name": "dist pages/home-innovation/50x.html",
+      "path": "pages/home-innovation/50x.html",
+      "body_file": "accept/pages/home-innovation/50x.html",
+      "expect": "accept"
+    },
+    {
+      "name": "dist pages/home-innovation/maintenance.html",
+      "path": "pages/home-innovation/maintenance.html",
+      "body_file": "accept/pages/home-innovation/maintenance.html",
+      "expect": "accept"
+    },
+    {
+      "name": "dist pages/neea/404.html",
+      "path": "pages/neea/404.html",
+      "body_file": "accept/pages/neea/404.html",
+      "expect": "accept"
+    },
+    {
+      "name": "dist pages/neea/50x.html",
+      "path": "pages/neea/50x.html",
+      "body_file": "accept/pages/neea/50x.html",
+      "expect": "accept"
+    },
+    {
+      "name": "dist pages/neea/maintenance.html",
+      "path": "pages/neea/maintenance.html",
+      "body_file": "accept/pages/neea/maintenance.html",
+      "expect": "accept"
+    },
+    {
       "name": "dist pages/pivotal/404.html",
       "path": "pages/pivotal/404.html",
       "body_file": "accept/pages/pivotal/404.html",

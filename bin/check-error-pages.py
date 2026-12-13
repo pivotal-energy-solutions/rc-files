@@ -30,19 +30,21 @@ import sys
 MAX_BYTES = 20 * 1024
 WHERE = "Change the tokens in pivotal-energy-solutions/pivotal-website (packages/brand), then re-run bin/brand-fetch.sh."
 
-#: page -> phrases, at least one of which must appear
-PAGES = {
-    "404.html": ("404",),
-    "50x.html": ("Error 500", "50x"),
-    "_maintenance.html": ("Retrofit",),
-}
+#: page-name suffix -> brand skin. nginx picks a host's pages by suffix (etc/nginx/conf.d/default.conf).
+SKINS = {"": "pivotal", "-neea": "neea", "-home-innovation": "home-innovation", "-apex": "apex"}
 
+#: page -> phrases, at least one of which must appear
+PAGES = {}
 #: page -> its path in the brand package, as bin/brand-fetch.sh selects it
-SOURCES = {
-    "404.html": "pages/pivotal/404.html",
-    "50x.html": "pages/pivotal/50x.html",
-    "_maintenance.html": "pages/pivotal/maintenance.html",
-}
+SOURCES = {}
+for _suffix, _skin in SKINS.items():
+    for _name, _source, _phrases in (
+        ("404", "404", ("404",)),
+        ("50x", "50x", ("Error 500", "50x")),
+        ("_maintenance", "maintenance", ("Retrofit",)),
+    ):
+        PAGES[f"{_name}{_suffix}.html"] = _phrases
+        SOURCES[f"{_name}{_suffix}.html"] = f"pages/{_skin}/{_source}.html"
 
 #: tensor-infrastructure's pull_replace_and_write_rc_file re.sub()s each of these in every rc-file.
 REPLACE_TOKENS = (

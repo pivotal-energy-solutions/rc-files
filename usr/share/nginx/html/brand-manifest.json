@@ -1,14 +1,50 @@
 {
-  "version": "0.3.0",
+  "version": "0.4.0",
   "source": "dir",
   "files": {
+    "404-apex.html": {
+      "from": "pages/apex/404.html",
+      "sha256": "eec8219319006a1fae542c1d63ec515b34cadd533b81b51b19485060b2f57d2d"
+    },
+    "404-home-innovation.html": {
+      "from": "pages/home-innovation/404.html",
+      "sha256": "41feb8b6b53a4a18ca94b0dab4caca448034fbaf751fdbb33cb40723fab4eb00"
+    },
+    "404-neea.html": {
+      "from": "pages/neea/404.html",
+      "sha256": "f1856a8869a5d47aa525a4f501813a704bb9f99bf2852576f7c53dafc4b76236"
+    },
     "404.html": {
       "from": "pages/pivotal/404.html",
-      "sha256": "ee5a14575ad50b7a45f5dd3c0cac5efafbd5904101e9b8dd8329083b36927335"
+      "sha256": "fd053b6da7f2fef8ceedcffe5bb053ea74b893bff603b50c1e82da488af8f0f7"
+    },
+    "50x-apex.html": {
+      "from": "pages/apex/50x.html",
+      "sha256": "f4a5d463dea242cb02bdd3b7e65bc2bebd0999f38d36e8624609e327e1791c2c"
+    },
+    "50x-home-innovation.html": {
+      "from": "pages/home-innovation/50x.html",
+      "sha256": "313018a7164f4a158d3dd7f7a5facc6c1586ba42efd563c8cf1c42ca3234989c"
+    },
+    "50x-neea.html": {
+      "from": "pages/neea/50x.html",
+      "sha256": "7ae9e52e6d7c76423396144efd7d45f217a388f7070caf48e5adff731b3c8b20"
     },
     "50x.html": {
       "from": "pages/pivotal/50x.html",
       "sha256": "447c566bbda18e96d80683180681292b3ce3474ace3fec576ccd9751a819c4d6"
+    },
+    "_maintenance-apex.html": {
+      "from": "pages/apex/maintenance.html",
+      "sha256": "8649bbdf68d24fe505ae0810e30c7301d2835d62372dc221bbeb7e0f9093f648"
+    },
+    "_maintenance-home-innovation.html": {
+      "from": "pages/home-innovation/maintenance.html",
+      "sha256": "e15c6049aac9552aa0ba33bf9e1cd42bc7775b16bbdae7dc0bf85585cd455058"
+    },
+    "_maintenance-neea.html": {
+      "from": "pages/neea/maintenance.html",
+      "sha256": "276f76b36eb03a779a703cd914b79541a4e2cf492b68654dcf3d9a5670939d0e"
     },
     "_maintenance.html": {
       "from": "pages/pivotal/maintenance.html",

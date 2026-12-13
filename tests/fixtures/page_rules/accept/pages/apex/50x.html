@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="manifest" href="/site.webmanifest">
+<title>Server error - APEX</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0}
+body{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px 16px;background-color:#f5fbf5;color:#181d18;font-family:system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:1.5}
+.m3-page{width:100%;max-width:760px}
+.m3-card{display:flex;align-items:center;gap:32px;padding:32px;background-color:#e9f0e9;border-radius:16px}
+.m3-illustration{flex:0 0 260px}
+.m3-illustration svg{display:block;width:100%;height:auto}
+.m3-content{flex:1 1 auto;min-width:0}
+.logo{display:block;height:40px;width:auto;margin:0 0 24px}
+.logo-dark{display:none}
+.m3-label{margin:0 0 8px;font-size:12px;font-weight:500;letter-spacing:.5px;color:#3f493f}
+.m3-headline{margin:0 0 16px;font-size:30px;font-weight:400;line-height:1.25;color:#181d18}
+.m3-body{margin:0 0 16px;color:#3f493f}
+.m3-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
+.m3-button-filled,.m3-button-outlined{display:inline-block;padding:10px 24px;border-radius:9999px;font-size:14px;font-weight:500;line-height:20px;text-decoration:none}
+.m3-button-filled{background-color:#017f31;color:#ffffff;border:1px solid #017f31}
+.m3-button-outlined{color:#002201;border:1px solid #6f7a6f}
+a:focus-visible{outline:2px solid #017f31;outline-offset:2px}
+.m3-footer{margin:16px 0 0;text-align:center;font-size:12px;color:#3f493f}
+.ink{fill:#181d18}
+.line{stroke:#181d18}
+.line-variant{stroke:#3f493f}
+.paper{fill:#f5fbf5}
+.pass{stroke:#3e6a00}
+.fail{stroke:#ba1a1a}
+.fail-text{fill:#ba1a1a}
+.tool{fill:#017f31}
+@media (max-width:640px){
+.m3-card{flex-direction:column;align-items:stretch;gap:24px;padding:24px}
+.m3-illustration{flex:none;width:100%;max-width:260px;margin:0 auto}
+}
+@media (prefers-color-scheme:dark){
+body{background-color:#0f150f;color:#dee4de}
+.m3-card{background-color:#1c211c}
+.logo-light{display:none}
+.logo-dark{display:block}
+.m3-label,.m3-body,.m3-footer{color:#bdcabd}
+.m3-headline{color:#dee4de}
+.m3-button-filled{background-color:#69de7b;color:#003911;border-color:#69de7b}
+.m3-button-outlined{color:#86fb96;border-color:#889488}
+a:focus-visible{outline-color:#69de7b}
+.ink{fill:#dee4de}
+.line{stroke:#dee4de}
+.line-variant{stroke:#bdcabd}
+.paper{fill:#0f150f}
+.pass{stroke:#a3d660}
+.fail{stroke:#ffb4ab}
+.fail-text{fill:#ffb4ab}
+.tool{fill:#69de7b}
+}
+</style>
+</head>
+<body>
+<main class="m3-page">
+<div class="m3-card">
+<div class="m3-illustration"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 242" role="img" aria-label="A verification checklist: envelope, ducts and ventilation pass; the server fails."><rect class="paper line-variant" x="20" y="10" width="180" height="222" rx="12" stroke-width="1.5"/><text class="ink" x="40" y="40" font-size="14" font-weight="700">Verification</text><path class="line-variant" stroke-width="1" d="M40 52H180"/><text class="ink" x="40" y="83" font-size="12">Envelope</text><path class="pass" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M160 78l5 5 10-10"/><text class="ink" x="40" y="111" font-size="12">Ducts</text><path class="pass" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M160 106l5 5 10-10"/><text class="ink" x="40" y="139" font-size="12">Ventilation</text><path class="pass" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M160 134l5 5 10-10"/><text class="fail-text" x="40" y="167" font-size="12">Server</text><path class="fail" fill="none" stroke-width="3" stroke-linecap="round" d="M161 156l12 12M173 156l-12 12"/><g transform="rotate(-6 110 200)"><rect class="fail" fill="none" x="44" y="186" width="132" height="28" rx="6" stroke-width="2"/><text class="fail-text" x="110" y="205" font-size="12" font-weight="700" text-anchor="middle">Failed verification</text></g></svg></div>
+<div class="m3-content">
+<svg class="logo logo-light" xmlns="http://www.w3.org/2000/svg" viewBox="2 3 514 102" role="img" aria-label="APEX"><style>.logo-light-evenodd{fill-rule:evenodd}</style><path fill="#0d973c" d="M3 41.5H37.5L53.5 71 36 104H2.5L20.5 72.5Z"/><path fill="#a3d660" d="M44 32 57 5.5Q58.5 3 60.5 5.5L116.5 104H82.5Z"/><path class="logo-light-evenodd" fill="#050505" d="M134.5 104 169 40H196L229.5 104H208.5L202.5 94H161.5L155.5 104ZM171 78 182.5 55.5 194 78Z"/><path class="logo-light-evenodd" fill="#050505" d="M244.5 40H302Q320 40 320 58V70Q320 88 302 88H264.5V104H244.5ZM264.5 56H296Q301 56 301 61V67Q301 72 296 72H264.5Z"/><path fill="#019539" d="M335 40H410V55.5H335ZM335 64.25H410V79.75H335ZM335 88.5H410V104H335Z"/><path fill="#050505" d="M422 40H446L469 62 492 40H515L484.5 72 516 104H492L469 82 446 104H421L453.5 72Z"/></svg><svg class="logo logo-dark" xmlns="http://www.w3.org/2000/svg" viewBox="2 3 514 102" role="img" aria-label="APEX"><style>.logo-dark-evenodd{fill-rule:evenodd}</style><path fill="#0d973c" d="M3 41.5H37.5L53.5 71 36 104H2.5L20.5 72.5Z"/><path fill="#a3d660" d="M44 32 57 5.5Q58.5 3 60.5 5.5L116.5 104H82.5Z"/><path class="logo-dark-evenodd" fill="#fafafa" d="M134.5 104 169 40H196L229.5 104H208.5L202.5 94H161.5L155.5 104ZM171 78 182.5 55.5 194 78Z"/><path class="logo-dark-evenodd" fill="#fafafa" d="M244.5 40H302Q320 40 320 58V70Q320 88 302 88H264.5V104H244.5ZM264.5 56H296Q301 56 301 61V67Q301 72 296 72H264.5Z"/><path fill="#019539" d="M335 40H410V55.5H335ZM335 64.25H410V79.75H335ZM335 88.5H410V104H335Z"/><path fill="#fafafa" d="M422 40H446L469 62 492 40H515L484.5 72 516 104H492L469 82 446 104H421L453.5 72Z"/></svg>
+<p class="m3-label">Error 500</p>
+<h1 class="m3-headline">We failed our own inspection.</h1>
+<p class="m3-body">Something went wrong on our side, not yours. We&#39;ve logged the report; try again in a minute.</p>
+<div class="m3-actions"><a class="m3-button-filled" href="">Try again</a><a class="m3-button-outlined" href="https://support.pivotalenergysolutions.com">Help center</a></div>
+</div>
+</div>
+<p class="m3-footer">&copy; Pivotal Energy Solutions</p>
+</main>
+</body>
+</html>
