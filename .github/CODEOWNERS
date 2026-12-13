@@ -4,5 +4,14 @@
 /usr/share/nginx/html/404.html              @rh0dium
 /usr/share/nginx/html/50x.html              @rh0dium
 /usr/share/nginx/html/_maintenance.html     @rh0dium
+/usr/share/nginx/html/404-neea.html         @rh0dium
+/usr/share/nginx/html/50x-neea.html         @rh0dium
+/usr/share/nginx/html/_maintenance-neea.html@rh0dium
+/usr/share/nginx/html/404-home-innovation.html@rh0dium
+/usr/share/nginx/html/50x-home-innovation.html@rh0dium
+/usr/share/nginx/html/_maintenance-home-innovation.html@rh0dium
+/usr/share/nginx/html/404-apex.html         @rh0dium
+/usr/share/nginx/html/50x-apex.html         @rh0dium
+/usr/share/nginx/html/_maintenance-apex.html@rh0dium
 /usr/share/nginx/html/BRAND_VERSION         @rh0dium
 /usr/share/nginx/html/brand-manifest.json   @rh0dium
