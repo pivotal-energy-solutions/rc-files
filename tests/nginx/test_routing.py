@@ -126,7 +126,8 @@ def expected_redirect(host: str, path: str) -> str | None:
         return "https://pivotalenergy.com/"
     for domain in OLD_DOMAINS:
         if host == domain or host.endswith("." + domain):
-            return f"https://{host[: -len(domain)]}pivotalenergy.com{path}"
+            subdomain = host[: -len(domain)].removeprefix("www.")
+            return f"https://{subdomain}pivotalenergy.com{path}"
     return None
 
 
@@ -258,14 +259,17 @@ class MarketingSplitTests(unittest.TestCase):
                 self.assertTrue(request(PRODUCTION, APEX, "/contact", method, body="x").to_django)
 
     def test_only_the_apex_is_the_marketing_site(self):
-        for host in ("apex.pivotalenergy.com", "axis.pivotalenergy.com", "www.pivotalenergy.com", "10.0.1.23"):
+        for host in ("apex.pivotalenergy.com", "axis.pivotalenergy.com", "production.pivotalenergy.com", "10.0.1.23"):
             with self.subTest(host=host):
                 self.assertTrue(request(PRODUCTION, host, "/").to_django)
                 self.assertTrue(request(PRODUCTION, host, "/about").to_django)
                 robots = request(PRODUCTION, host, "/robots.txt")
                 self.assertFalse(robots.from_bucket)
                 self.assertEqual(robots.status, 200)
-        self.assertTrue(request(PRODUCTION, "staging.pivotalenergy.com", "/about").from_bucket)
+        for host in ("www.pivotalenergy.com", "staging.pivotalenergy.com", "www.staging.pivotalenergy.com"):
+            with self.subTest(host=host):
+                self.assertTrue(request(PRODUCTION, host, "/about").from_bucket)
+                self.assertTrue(request(PRODUCTION, host, "/").from_bucket)
 
     def test_beta_has_no_marketing_site(self):
         for host in ("pivotalenergy.com", "beta.pivotalenergy.com"):
@@ -289,6 +293,36 @@ class MarketingSplitTests(unittest.TestCase):
             time.sleep(1)
         self.assertEqual(response.body, error_page)
         self.assertNotIn("<Error>", response.body)
+
+    def test_no_404_page_in_the_bucket_is_the_local_404(self):
+        local = (OUT / "production/html/404.html").read_text()
+        flag = OUT / "control/no404"
+        flag.touch()
+        try:
+            response = request(PRODUCTION, APEX, "/products/missing")
+        finally:
+            flag.unlink()
+        self.assertEqual((response.status, response.body), (404, local))
+
+    def test_app_hosts_keep_their_error_pages(self):
+        # No uwsgi in the containers, so every request for the app fails 502 and must get the host's branded page.
+        html = OUT / "production/html"
+        for host, path, cookie, page in (("axis.pivotalenergy.com", "/", "", "50x.html"),
+                                         ("apex.pivotalenergy.com", "/", "", "50x-apex.html"),
+                                         ("neea.pivotalenergy.com", "/about", "", "50x-neea.html"),
+                                         (APEX, "/", "sessionid=x", "50x.html"),
+                                         (APEX, "/accounts/login/", "", "50x.html")):
+            with self.subTest(host=host, path=path):
+                response = request(PRODUCTION, host, path, headers={"Cookie": cookie} if cookie else None)
+                self.assertEqual((response.status, response.body), (502, (html / page).read_text()))
+
+    def test_internal_paths_cannot_be_asked_for(self):
+        # Asked for directly they are not found: the answer is a 404 page, never the object behind the path.
+        for path in ("/_marketing/about", "/_marketing/", "/_marketing/_site/build.json", "/_marketing_404"):
+            with self.subTest(path=path):
+                response = request(PRODUCTION, APEX, path)
+                self.assertEqual(response.status, 404)
+                self.assertNotIn(response.body, ("/site/about.html", "/site/index.html", "/site/_site/build.json"))
 
     def test_marketing_files_carry_no_other_placeholder(self):
         for name in ("marketing.conf", "marketing-proxy.inc"):

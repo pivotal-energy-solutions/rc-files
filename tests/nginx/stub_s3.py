@@ -5,7 +5,7 @@ Answers GET and HEAD over https on port 443 with 200, header X-Stub: s3 and the 
 body. A key whose name starts with missing answers 404 and one starting with denied 403, with S3's XML error bodies (S3 answers 403 for a
 missing key when the reader cannot list the bucket). Echoes the Host header in X-Stub-Host and the request header
 names in X-Stub-Headers, and sends the x-amz-* and Cache-Control headers S3 does so tests can check nginx drops them.
-While /stub/control/down exists it drops every connection, which nginx sees as S3 unreachable. (Stopping the
+While /stub/control/no404 exists /site/404.html answers 403 too. While /stub/control/down exists it drops every connection, which nginx sees as S3 unreachable. (Stopping the
 container instead would let Docker's DNS answer the bucket's name with the real S3.)
 """
 
@@ -26,6 +26,8 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?", 1)[0]
         name = path.rsplit("/", 1)[-1]
         status, code = next((v for prefix, v in ERRORS.items() if name.startswith(prefix)), (200, None))
+        if path == "/site/404.html" and os.path.exists("/stub/control/no404"):
+            status, code = 403, "AccessDenied"
         if code:
             body = f'<?xml version="1.0" encoding="UTF-8"?>\n<Error><Code>{code}</Code></Error>'.encode()
             content_type = "application/xml"

@@ -1,5 +1,5 @@
 # Fetches $marketing_object from the marketing bucket for the locations in marketing.conf, which set it and
-# $marketing_cache (the Cache-Control to send) before including this.
+# $marketing_cache (the Cache-Control to send) before including this. Their error pages are theirs, not set here.
 
 resolver 169.254.169.253 valid=60s ipv6=off;
 resolver_timeout 2s;
@@ -20,11 +20,6 @@ proxy_set_header Host $marketing_bucket_host;
 proxy_set_header Connection "";
 proxy_set_header If-None-Match $http_if_none_match;
 proxy_set_header If-Modified-Since $http_if_modified_since;
-
-# A missing page is the site's 404 page; S3 or the network failing is the local 50x page, never S3's XML.
-proxy_intercept_errors on;
-error_page 403 404 =404 /_marketing_404;
-error_page 500 502 503 504 /50x.html;
 
 # The x-amz-* names below are longer than the default hash bucket holds.
 proxy_headers_hash_bucket_size 128;
