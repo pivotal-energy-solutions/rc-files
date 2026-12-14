@@ -58,6 +58,7 @@ def setUpModule() -> None:  # noqa: N802
     render.render("production", "stub-bucket", OUT / "production")
     render.render("beta", "stub-bucket", OUT / "beta")
     make_cert()
+    (OUT / "control").mkdir(exist_ok=True)
     started = compose("up", "-d", "--wait", check=False)
     if started.returncode:
         logs = compose("logs", check=False)
@@ -176,6 +177,126 @@ class RedirectTests(unittest.TestCase):
                      "xpivotalenergy.net", "10.0.1.23"):
             with self.subTest(host=host):
                 self.assertTrue(request(PRODUCTION, host, "/accounts/login/").to_django)
+
+
+APEX = "pivotalenergy.com"
+PAGE = "public, max-age=300"
+DAY = "public, max-age=86400"
+FOREVER = "public, max-age=31536000, immutable"
+
+
+class MarketingSplitTests(unittest.TestCase):
+    def assertFromBucket(self, response, object_path, cache):  # noqa: N802
+        self.assertTrue(response.from_bucket, (response.status, response.headers))
+        self.assertEqual((response.status, response.body, response.headers.get("cache-control")),
+                         (200, object_path, cache))
+
+    def test_home_page_for_visitors(self):
+        self.assertFromBucket(request(PRODUCTION, APEX, "/"), "/site/index.html", PAGE)
+        self.assertFromBucket(request(PRODUCTION, APEX, "/", headers={"Cookie": "csrftoken=abc"}), "/site/index.html", PAGE)
+
+    def test_home_page_for_a_signed_in_user_is_the_app(self):
+        response = request(PRODUCTION, APEX, "/", headers={"Cookie": "csrftoken=abc; sessionid=x"})
+        self.assertTrue(response.to_django)
+
+    def test_pages(self):
+        for path, key in (("/about", "/site/about.html"), ("/contact", "/site/contact.html"),
+                          ("/privacy", "/site/privacy.html"), ("/terms", "/site/terms.html"),
+                          ("/products", "/site/products.html"), ("/apex", "/site/apex.html"),
+                          ("/products/builders", "/site/products/builders.html"),
+                          ("/apex/raters", "/site/apex/raters.html"),
+                          ("/case-studies", "/site/case-studies.html"),
+                          ("/case-studies/x", "/site/case-studies/x.html"),
+                          ("/contact?kind=demo", "/site/contact.html"),
+                          ("/about?acl", "/site/about.html")):
+            with self.subTest(path=path):
+                self.assertFromBucket(request(PRODUCTION, APEX, path), key, PAGE)
+
+    def test_site_files_and_their_caching(self):
+        for path, cache in (("/_site/og-default.png", DAY), ("/_site/a.css", DAY),
+                            ("/_site/logo.9-RqnVM2.svg", FOREVER), ("/_site/Base.BR_Ta5WG.css", FOREVER),
+                            ("/_site/brand/0.6.0/fonts/InterVariable.woff2", FOREVER),
+                            ("/_site/build.json", "no-store"), ("/_site/brand/latest.json", "no-store")):
+            with self.subTest(path=path):
+                self.assertFromBucket(request(PRODUCTION, APEX, path), "/site" + path, cache)
+
+    def test_robots_and_sitemaps(self):
+        for path, key in (("/robots.txt", "/site/robots.txt"), ("/sitemap-index.xml", "/site/sitemap-index.xml"),
+                          ("/sitemap-0.xml", "/site/sitemap-0.xml"), ("/sitemap.xml", "/site/sitemap-index.xml")):
+            with self.subTest(path=path):
+                self.assertFromBucket(request(PRODUCTION, APEX, path), key, PAGE)
+
+    def test_the_bucket_request(self):
+        response = request(PRODUCTION, APEX, "/about", headers={"Cookie": "sessionid=x", "Authorization": "Token y",
+                                                                 "X-Forwarded-For": "1.2.3.4"})
+        self.assertEqual(response.headers.get("x-stub-host"), "stub-bucket.s3.us-west-2.amazonaws.com")
+        sent = response.headers.get("x-stub-headers", "").split(",")
+        for name in ("cookie", "authorization", "x-forwarded-for"):
+            self.assertNotIn(name, sent)
+        self.assertFalse([name for name in response.headers if name.startswith("x-amz-")])
+        self.assertNotEqual(response.headers.get("server"), "AmazonS3")
+
+    def test_missing_page_is_the_sites_404(self):
+        # The stub answers 404 for a key named missing*, and 403 for denied* as S3 does when the reader cannot list.
+        for path in ("/products/missing", "/case-studies/denied"):
+            with self.subTest(path=path):
+                response = request(PRODUCTION, APEX, path)
+                self.assertTrue(response.from_bucket)
+                self.assertEqual((response.status, response.body, response.headers.get("cache-control")),
+                                 (404, "/site/404.html", PAGE))
+
+    def test_app_paths_reach_django(self):
+        for path in ("/products-legacy/", "/about-us", "/contact-success/", "/app/", "/api/v3/health/",
+                     "/.well-known/webauthn", "/accounts/login/", "/elb-health", "/products/a%20b"):
+            with self.subTest(path=path):
+                self.assertTrue(request(PRODUCTION, APEX, path).to_django)
+        self.assertEqual(request(PRODUCTION, APEX, "/app/main.abc.js").status, 301)
+
+    def test_other_methods_reach_django(self):
+        for method in ("POST", "PUT", "DELETE"):
+            with self.subTest(method=method):
+                self.assertTrue(request(PRODUCTION, APEX, "/contact", method, body="x").to_django)
+
+    def test_only_the_apex_is_the_marketing_site(self):
+        for host in ("apex.pivotalenergy.com", "axis.pivotalenergy.com", "www.pivotalenergy.com", "10.0.1.23"):
+            with self.subTest(host=host):
+                self.assertTrue(request(PRODUCTION, host, "/").to_django)
+                self.assertTrue(request(PRODUCTION, host, "/about").to_django)
+                robots = request(PRODUCTION, host, "/robots.txt")
+                self.assertFalse(robots.from_bucket)
+                self.assertEqual(robots.status, 200)
+        self.assertTrue(request(PRODUCTION, "staging.pivotalenergy.com", "/about").from_bucket)
+
+    def test_beta_has_no_marketing_site(self):
+        for host in ("pivotalenergy.com", "beta.pivotalenergy.com"):
+            with self.subTest(host=host):
+                self.assertTrue(request(BETA, host, "/about").to_django)
+                self.assertTrue(request(BETA, host, "/").to_django)
+
+    def test_bucket_unreachable_is_the_error_page(self):
+        error_page = (OUT / "production/html/50x.html").read_text()
+        down = OUT / "control/down"
+        down.touch()
+        try:
+            response = request(PRODUCTION, APEX, "/about")
+        finally:
+            down.unlink()
+        self.assertEqual(response.status, 502)
+        # nginx rests a failed address for fail_timeout (10s); S3 has several, the stub one.
+        deadline = time.monotonic() + 20
+        while not request(PRODUCTION, APEX, "/about").from_bucket:
+            self.assertLess(time.monotonic(), deadline, "the site did not come back with the bucket")
+            time.sleep(1)
+        self.assertEqual(response.body, error_page)
+        self.assertNotIn("<Error>", response.body)
+
+    def test_marketing_files_carry_no_other_placeholder(self):
+        for name in ("marketing.conf", "marketing-proxy.inc"):
+            with self.subTest(name=name):
+                source = (render.REPO / "etc/nginx/default.d" / name).read_text()
+                rendered = (OUT / "production/etc/nginx/default.d" / name).read_text()
+                expected = source.replace("_MARKETING_BUCKET_", "stub-bucket").replace("169.254.169.253", "127.0.0.11")
+                self.assertEqual(rendered, expected)
 
 
 if __name__ == "__main__":

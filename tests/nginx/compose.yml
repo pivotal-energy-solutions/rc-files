@@ -19,6 +19,11 @@ services:
     volumes:
       - ./stub_s3.py:/stub/stub_s3.py:ro
       - ./out/cert:/stub/cert:ro
+      - ./out/control:/stub/control:ro
+    networks:
+      default:
+        aliases:
+          - stub-bucket.s3.us-west-2.amazonaws.com
     healthcheck:
       test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 443), 1)"]
       interval: 1s

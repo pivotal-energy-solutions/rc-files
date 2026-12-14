@@ -5,8 +5,8 @@
 
 Writes <out>/etc/nginx and <out>/html (usr/share/nginx/html). The placeholders and their order are those of
 tensor-infrastructure infrastructure/server/base.py pull_replace_and_write_rc_file; the marketing files go only to the
-host classes infrastructure/server/nginx.py installs them on. Two test-only rewrites: the bucket's S3 host becomes the
-stub-s3 container, and the AWS VPC resolver becomes Docker's.
+host classes infrastructure/server/nginx.py installs them on. One test-only rewrite: the AWS VPC resolver becomes
+Docker's, which answers the bucket's S3 host name with the stub (compose.yml gives stub-s3 that name).
 """
 
 import argparse
@@ -17,7 +17,6 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 MARKETING_HOST_CLASSES = {"production", "staging"}
 MARKETING_FILES = ("marketing.conf", "marketing-proxy.inc")
-S3_HOST = "_MARKETING_BUCKET_.s3.us-west-2.amazonaws.com"
 AWS_RESOLVER = "169.254.169.253"
 DOCKER_RESOLVER = "127.0.0.11"
 
@@ -43,7 +42,7 @@ def placeholders(host_class: str, bucket: str) -> dict[str, str]:
 
 
 def render_text(text: str, host_class: str, bucket: str) -> str:
-    text = text.replace(S3_HOST, "stub-s3").replace(AWS_RESOLVER, DOCKER_RESOLVER)
+    text = text.replace(AWS_RESOLVER, DOCKER_RESOLVER)
     for key, value in placeholders(host_class, bucket).items():
         text = re.sub(key, value, text)
     return text
