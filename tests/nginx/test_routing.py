@@ -109,5 +109,74 @@ class HarnessTests(unittest.TestCase):
                     self.assertTrue(request(port, host, "/elb-health").to_django)
 
 
+OLD_DOMAINS = ("pivotal.energy", "pivotalenergy.net", "pivotalenergy.us", "pivotalenergysolutions.com",
+               "pivotalenergysolutions.net", "pivotalenergysolutions.us")
+RETIRED_DOMAINS = ("greenquery.", "homerecord.")
+
+
+def hosts() -> list[str]:
+    lines = (HERE / "hosts.txt").read_text().splitlines()
+    return [line.strip() for line in lines if line.strip() and not line.startswith("#")]
+
+
+def expected_redirect(host: str, path: str) -> str | None:
+    """Where a request for host + path must be sent, or None when it must not be redirected."""
+    if any(host.startswith(name) or f".{name}" in host for name in RETIRED_DOMAINS):
+        return "https://pivotalenergy.com/"
+    for domain in OLD_DOMAINS:
+        if host == domain or host.endswith("." + domain):
+            return f"https://{host[: -len(domain)]}pivotalenergy.com{path}"
+    return None
+
+
+class RedirectTests(unittest.TestCase):
+    def test_hosts_file_lists_old_and_current_domains(self):
+        names = hosts()
+        self.assertIn("pivotalenergy.com", names)
+        self.assertIn("axis.staging.pivotalenergy.net", names)
+        self.assertIn("greenquery.com", names)
+
+    def test_every_host_get(self):
+        for port in (PRODUCTION, BETA):
+            for host in hosts():
+                with self.subTest(port=port, host=host):
+                    response = request(port, host, "/x?y=1")
+                    expected = expected_redirect(host, "/x?y=1")
+                    if expected is None:
+                        self.assertNotIn(response.status, (301, 308))
+                    else:
+                        self.assertEqual((response.status, response.headers.get("location")), (301, expected))
+
+    def test_every_host_post_keeps_its_method(self):
+        for host in hosts():
+            expected = expected_redirect(host, "/api/v3/token/")
+            if expected is None or expected == "https://pivotalenergy.com/":
+                continue
+            with self.subTest(host=host):
+                response = request(PRODUCTION, host, "/api/v3/token/", "POST", {"Content-Type": "application/json"},
+                                   '{"username": "x"}')
+                self.assertEqual((response.status, response.headers.get("location")), (308, expected))
+
+    def test_head_is_a_301(self):
+        response = request(PRODUCTION, "axis.pivotalenergy.net", "/home/", "HEAD")
+        self.assertEqual((response.status, response.headers.get("location")), (301, "https://axis.pivotalenergy.com/home/"))
+
+    def test_retired_domains_drop_the_path(self):
+        for method in ("GET", "POST"):
+            with self.subTest(method=method):
+                response = request(PRODUCTION, "greenquery.com", "/abc?d=1", method)
+                self.assertEqual((response.status, response.headers.get("location")), (301, "https://pivotalenergy.com/"))
+
+    def test_old_support_host_goes_to_the_new_one(self):
+        response = request(PRODUCTION, "support.pivotalenergysolutions.com", "/hc/en-us/articles/1")
+        self.assertEqual(response.headers.get("location"), "https://support.pivotalenergy.com/hc/en-us/articles/1")
+
+    def test_lookalike_hosts_are_not_redirected(self):
+        for host in ("pivotalenergy.com", "axis.pivotalenergy.com", "pivotalenergy.net.example.com",
+                     "xpivotalenergy.net", "10.0.1.23"):
+            with self.subTest(host=host):
+                self.assertTrue(request(PRODUCTION, host, "/accounts/login/").to_django)
+
+
 if __name__ == "__main__":
     unittest.main()
