@@ -1,0 +1,27 @@
+name: nginx routing
+
+# Renders etc/nginx the way tensor-infrastructure installs it and checks, in Docker, where every old domain redirects
+# and which paths on pivotalenergy.com come from the marketing bucket versus Django. See tests/nginx/test_routing.py.
+
+on:
+  push:
+    branches-ignore:
+      - master
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  routing:
+    name: Hosts and paths route where they should
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Routing tests
+        run: python -m unittest -v tests/nginx/test_routing.py
