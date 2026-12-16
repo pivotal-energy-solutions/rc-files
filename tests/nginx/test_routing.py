@@ -180,8 +180,7 @@ class RedirectTests(unittest.TestCase):
                 self.assertTrue(request(PRODUCTION, host, "/accounts/login/").to_django)
 
 
-# pivotalenergy.com itself is off until launch (marketing.conf); staging is the marketing site.
-APEX = "staging.pivotalenergy.com"
+APEX = "pivotalenergy.com"
 PAGE = "public, max-age=300"
 DAY = "public, max-age=86400"
 FOREVER = "public, max-age=31536000, immutable"
@@ -260,15 +259,14 @@ class MarketingSplitTests(unittest.TestCase):
                 self.assertTrue(request(PRODUCTION, APEX, "/contact", method, body="x").to_django)
 
     def test_only_the_apex_is_the_marketing_site(self):
-        for host in ("pivotalenergy.com", "www.pivotalenergy.com", "apex.pivotalenergy.com", "axis.pivotalenergy.com",
-                     "production.pivotalenergy.com", "10.0.1.23"):
+        for host in ("apex.pivotalenergy.com", "axis.pivotalenergy.com", "production.pivotalenergy.com", "10.0.1.23"):
             with self.subTest(host=host):
                 self.assertTrue(request(PRODUCTION, host, "/").to_django)
                 self.assertTrue(request(PRODUCTION, host, "/about").to_django)
                 robots = request(PRODUCTION, host, "/robots.txt")
                 self.assertFalse(robots.from_bucket)
                 self.assertEqual(robots.status, 200)
-        for host in ("staging.pivotalenergy.com", "www.staging.pivotalenergy.com"):
+        for host in ("www.pivotalenergy.com", "staging.pivotalenergy.com", "www.staging.pivotalenergy.com"):
             with self.subTest(host=host):
                 self.assertTrue(request(PRODUCTION, host, "/about").from_bucket)
                 self.assertTrue(request(PRODUCTION, host, "/").from_bucket)
