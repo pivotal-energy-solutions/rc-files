@@ -1,5 +1,6 @@
 # The routing test's containers: nginx rendered for production (marketing split installed) and for beta (not), and a
-# stub for the marketing bucket's S3 endpoint. test_routing.py renders the config and starts and stops these.
+# stub for the marketing bucket's S3 endpoint. nginx-identity is the production render with a stub for axis behind it;
+# the other two have none, so their 502s mean "went to Django". test_routing.py renders the config and starts and stops these.
 name: rc-files-nginx-test
 
 x-nginx: &nginx
@@ -44,3 +45,31 @@ services:
       - ./out/beta/html:/usr/share/nginx/html:ro
     ports:
       - "127.0.0.1:18082:80"
+
+  stub-uwsgi:
+    image: python:3.13-alpine
+    command: ["python", "/stub/stub_uwsgi.py"]
+    volumes:
+      - ./stub_uwsgi.py:/stub/stub_uwsgi.py:ro
+      - uwsgi-socket:/run/uwsgi
+    healthcheck:
+      test: ["CMD", "test", "-S", "/run/uwsgi/uwsgi.sock"]
+      interval: 1s
+      retries: 30
+
+  nginx-identity:
+    <<: *nginx
+    depends_on:
+      stub-s3:
+        condition: service_healthy
+      stub-uwsgi:
+        condition: service_healthy
+    volumes:
+      - ./out/production/etc/nginx:/etc/nginx:ro
+      - ./out/production/html:/usr/share/nginx/html:ro
+      - uwsgi-socket:/run/uwsgi
+    ports:
+      - "127.0.0.1:18083:80"
+
+volumes:
+  uwsgi-socket:
