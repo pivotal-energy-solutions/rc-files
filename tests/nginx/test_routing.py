@@ -113,6 +113,7 @@ class HarnessTests(unittest.TestCase):
 OLD_DOMAINS = ("pivotal.energy", "pivotalenergy.net", "pivotalenergy.us", "pivotalenergysolutions.com",
                "pivotalenergysolutions.net", "pivotalenergysolutions.us")
 RETIRED_DOMAINS = ("greenquery.", "homerecord.")
+OLD_API_HOST = "homeinnovation.pivotalenergy.net"  # its /api/ is served, not redirected (conf.d/default.conf)
 
 
 def hosts() -> list[str]:
@@ -124,6 +125,8 @@ def expected_redirect(host: str, path: str) -> str | None:
     """Where a request for host + path must be sent, or None when it must not be redirected."""
     if any(host.startswith(name) or f".{name}" in host for name in RETIRED_DOMAINS):
         return "https://pivotalenergy.com/"
+    if host == OLD_API_HOST and path.startswith("/api/"):
+        return None
     for domain in OLD_DOMAINS:
         if host == domain or host.endswith("." + domain):
             subdomain = host[: -len(domain)].removeprefix("www.")
@@ -162,6 +165,32 @@ class RedirectTests(unittest.TestCase):
     def test_head_is_a_301(self):
         response = request(PRODUCTION, "axis.pivotalenergy.net", "/home/", "HEAD")
         self.assertEqual((response.status, response.headers.get("location")), (301, "https://axis.pivotalenergy.com/home/"))
+
+    def test_old_home_innovation_api_is_served_without_a_redirect(self):
+        for path, method in (("/api/v3/token/", "POST"), ("/api/v3/hirl_projects/", "GET"),
+                             ("/api/v3/hirl_projects/?page=2", "GET")):
+            with self.subTest(path=path, method=method):
+                self.assertTrue(request(PRODUCTION, OLD_API_HOST, path, method).to_django)
+
+    def test_old_home_innovation_pages_still_redirect(self):
+        for path, method, status in (("/", "GET", 301), ("/home/1/?a=b", "HEAD", 301), ("/accounts/login/", "POST", 308),
+                                     ("/apiary/", "GET", 301), ("/app/main.abc.js", "GET", 301),
+                                     ("/elb-health", "GET", 301), ("/api/../home/", "GET", 301)):
+            with self.subTest(path=path, method=method):
+                response = request(PRODUCTION, OLD_API_HOST, path, method)
+                self.assertEqual((response.status, response.headers.get("location")),
+                                 (status, f"https://homeinnovation.pivotalenergy.com{path}"))
+
+    def test_old_home_innovation_verifier_directory_stays_restricted(self):
+        path = "/api/v3/users/customer_hirl_find_verifier_list/"
+        self.assertEqual(request(PRODUCTION, OLD_API_HOST, path).status, 403)
+        ngbs = {"X-Forwarded-For": "96.31.33.207"}
+        self.assertTrue(request(PRODUCTION, OLD_API_HOST, path, headers=ngbs).to_django)
+
+    def test_other_old_hosts_still_redirect_the_api(self):
+        for host in ("axis.pivotalenergy.net", "homeinnovation.pivotalenergy.us", "homeinnovation.staging.pivotalenergy.net"):
+            with self.subTest(host=host):
+                self.assertEqual(request(PRODUCTION, host, "/api/v3/hirl_projects/").status, 301)
 
     def test_retired_domains_drop_the_path(self):
         for method in ("GET", "POST"):
