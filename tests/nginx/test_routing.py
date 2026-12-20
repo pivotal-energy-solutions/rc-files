@@ -377,6 +377,11 @@ class AccessLogTests(unittest.TestCase):
         request(IDENTITY, "pivotalenergy.com", "/api/v3/users/?m=agent", headers={"User-Agent": 'a"b\\c'})
         self.assertEqual(last_log("m=agent")["user_agent"], 'a"b\\c')
 
+    def test_missing_user_agent_is_a_dash(self):
+        """The 401 alert counts per client and user agent, and AWS does not say it counts an empty key."""
+        request(IDENTITY, "pivotalenergy.com", "/api/v3/users/?m=no-agent")
+        self.assertEqual(last_log("m=no-agent")["user_agent"], "-")
+
 
 if __name__ == "__main__":
     unittest.main()
