@@ -9,6 +9,7 @@ Set NGINX_TEST_KEEP=1 to leave the containers running afterwards.
 """
 
 import http.client
+import json
 import os
 import subprocess
 import sys
@@ -22,7 +23,7 @@ sys.path.insert(0, str(HERE))
 import render  # noqa: E402
 
 COMPOSE = ["docker", "compose", "-f", str(HERE / "compose.yml")]
-PRODUCTION, BETA = 18081, 18082
+PRODUCTION, BETA, IDENTITY = 18081, 18082, 18083
 OUT = HERE / "out"
 
 
@@ -65,6 +66,7 @@ def setUpModule() -> None:  # noqa: N802
         raise RuntimeError(f"compose up failed:\n{started.stderr}\n{logs.stdout}{logs.stderr}")
     wait_for(PRODUCTION)
     wait_for(BETA)
+    wait_for(IDENTITY)
 
 
 def tearDownModule() -> None:  # noqa: N802
@@ -94,6 +96,19 @@ def request(port: int, host: str, path: str, method: str = "GET", headers: dict 
         return Response(resp.status, {k.lower(): v for k, v in resp.getheaders()}, resp.read().decode("utf-8", "replace"))
     finally:
         conn.close()
+
+
+def last_log(marker: str) -> dict:
+    """The access log line for the request carrying `marker`, parsed; docker's log driver can lag the response."""
+    deadline = time.monotonic() + 10
+    while True:
+        logs = compose("logs", "--no-log-prefix", "--no-color", "nginx-identity").stdout
+        lines = [line for line in logs.splitlines() if marker in line and line.startswith("{")]
+        if lines:
+            return json.loads(lines[-1])
+        if time.monotonic() > deadline:
+            raise AssertionError(f"no access log line holds {marker!r}")
+        time.sleep(0.2)
 
 
 class HarnessTests(unittest.TestCase):
@@ -333,6 +348,39 @@ class MarketingSplitTests(unittest.TestCase):
                 rendered = (OUT / "production/etc/nginx/default.d" / name).read_text()
                 expected = source.replace("_MARKETING_BUCKET_", "stub-bucket").replace("169.254.169.253", "127.0.0.11")
                 self.assertEqual(rendered, expected)
+
+
+class AccessLogTests(unittest.TestCase):
+    """CloudWatch reads fields only from lines that are valid JSON, and alerts and searches rely on these fields."""
+
+    def test_account_is_logged_and_kept_from_the_client(self):
+        for path in ("/api/v3/users/?m=acct-api", "/accounts/login/?m=acct-login", "/elb-health?m=acct-health"):
+            with self.subTest(path=path):
+                resp = request(IDENTITY, "pivotalenergy.com", path)
+                self.assertEqual(resp.status, 200)
+                self.assertEqual([name for name in resp.headers if name.startswith("x-axis-")], [])
+        line = last_log("m=acct-api")
+        self.assertEqual((line["user_id"], line["company_id"], line["impersonator_id"]), ("7236", "20584", "12"))
+
+    def test_client_cannot_supply_the_account(self):
+        request(IDENTITY, "pivotalenergy.com", "/api/v3/users/?m=forged", headers={"X-Axis-User": "1"})
+        self.assertEqual(last_log("m=forged")["user_id"], "7236")
+
+    def test_redirected_request_logs_the_host_it_asked_for(self):
+        resp = request(IDENTITY, "homeinnovation.pivotalenergy.net", "/api/v3/users/?m=old-host")
+        self.assertIn(resp.status, (301, 308))
+        line = last_log("m=old-host")
+        self.assertEqual((line["host"], line["status"]), ("homeinnovation.pivotalenergy.net", resp.status))
+        self.assertEqual((line["user_id"], line["company_id"], line["impersonator_id"]), ("", "", ""))
+
+    def test_quotes_and_backslashes_in_the_user_agent(self):
+        request(IDENTITY, "pivotalenergy.com", "/api/v3/users/?m=agent", headers={"User-Agent": 'a"b\\c'})
+        self.assertEqual(last_log("m=agent")["user_agent"], 'a"b\\c')
+
+    def test_missing_user_agent_is_a_dash(self):
+        """The 401 alert counts per client and user agent, and AWS does not say it counts an empty key."""
+        request(IDENTITY, "pivotalenergy.com", "/api/v3/users/?m=no-agent")
+        self.assertEqual(last_log("m=no-agent")["user_agent"], "-")
 
 
 if __name__ == "__main__":
