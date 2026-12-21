@@ -360,11 +360,11 @@ class AccessLogTests(unittest.TestCase):
                 self.assertEqual(resp.status, 200)
                 self.assertEqual([name for name in resp.headers if name.startswith("x-axis-")], [])
         line = last_log("m=acct-api")
-        self.assertEqual((line["user_id"], line["company_id"], line["impersonator_id"]), ("7236", "20584", "12"))
+        self.assertEqual((line["user_id"], line["company_id"], line["impersonator_id"]), ("1234", "567", "12"))
 
     def test_client_cannot_supply_the_account(self):
         request(IDENTITY, "pivotalenergy.com", "/api/v3/users/?m=forged", headers={"X-Axis-User": "1"})
-        self.assertEqual(last_log("m=forged")["user_id"], "7236")
+        self.assertEqual(last_log("m=forged")["user_id"], "1234")
 
     def test_redirected_request_logs_the_host_it_asked_for(self):
         resp = request(IDENTITY, "homeinnovation.pivotalenergy.net", "/api/v3/users/?m=old-host")
@@ -376,6 +376,25 @@ class AccessLogTests(unittest.TestCase):
     def test_quotes_and_backslashes_in_the_user_agent(self):
         request(IDENTITY, "pivotalenergy.com", "/api/v3/users/?m=agent", headers={"User-Agent": 'a"b\\c'})
         self.assertEqual(last_log("m=agent")["user_agent"], 'a"b\\c')
+
+    def test_credential_type_is_logged_never_the_credential(self):
+        """A 401 carries no account, so the alert says what the caller sent: nothing usually means a redirect dropped it."""
+        cases = (
+            ("none", None),
+            ("bearer", "Bearer s3cret-jwt"),
+            ("basic", "Basic czNjcmV0OnBhc3M="),
+            ("token", "Token s3cret-key"),
+            ("other", "Digest s3cret"),
+        )
+        for expected, value in cases:
+            with self.subTest(expected=expected):
+                marker = f"m=auth-{expected}"
+                request(IDENTITY, "pivotalenergy.com", f"/api/v3/users/?{marker}",
+                        headers={"Authorization": value} if value else None)
+                line = last_log(marker)
+                self.assertEqual(line["auth"], expected)
+                self.assertNotIn("s3cret", json.dumps(line))
+                self.assertNotIn("czNjcmV0", json.dumps(line))
 
     def test_missing_user_agent_is_a_dash(self):
         """The 401 alert counts per client and user agent, and AWS does not say it counts an empty key."""
