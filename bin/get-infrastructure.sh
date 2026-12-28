@@ -9,74 +9,13 @@ if ! [ -x "$(command -v sudo)" ]; then
     exit 1
 fi
 
-# We need to make sure that we allow these couple keys to be passed to our host.
-_SSHD_INCORRECT=0
-sudo grep -P '^AcceptEnv\s+(?=.*AWS_ACCESS_KEY_ID)(?=.*AWS_SECRET_ACCESS_KEY)(?=.*EC2_REGION)' /etc/ssh/sshd_config > /dev/null
-if [ $? != 0 ] ; then
-  _SSHD_INCORRECT=1
-  echo ""
-  echo "Warning: SSHD is not accepting of SendEnv Keys - Fixing"
-  echo "" | sudo tee -a /etc/ssh/sshd_config > /dev/null
-  echo "AcceptEnv AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY EC2_REGION" | sudo tee -a /etc/ssh/sshd_config > /dev/null
-  sudo systemctl restart sshd
-  echo "  Corrected.  A re-login will be required"
-fi
-
-# Make sure the banner is working..
-sudo grep -P '^Banner\s+(?=/etc/issue.net)' /etc/ssh/sshd_config > /dev/null
-if [ $? != 0 ] ; then
-  echo ""
-  echo "Warning: SSHD Banner Not correct - Fixing"
-  echo "" | sudo tee -a /etc/ssh/sshd_config > /dev/null
-  echo "Banner /etc/issue.net" | sudo tee -a /etc/ssh/sshd_config > /dev/null
-  sudo systemctl restart sshd
-fi
-
-
-_MISSING_KEYS=0
-if [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ] || [ -z "$EC2_REGION" ]; then
-  echo ""
-  if [ $_SSHD_INCORRECT = 1 ] ; then echo -n "Warning: "; else echo -n "Error: "; fi
-  echo -n "One or more of the following environment variables "
-  if [ $_SSHD_INCORRECT = 1 ] ; then echo "was not accepted."; else echo "was not passed in."; fi
-  echo -n "   AWS_ACCESS_KEY_ID [$AWS_ACCESS_KEY_ID], "
-  echo -n "AWS_SECRET_ACCESS_KEY [$AWS_SECRET_ACCESS_KEY], and or "
-  echo "EC2_REGION [$EC2_REGION]."
-  if [ $_SSHD_INCORRECT = 1 ] ; then
-    echo "Ensure they are setup passed in and re-relogin"
-  fi
-  _MISSING_KEYS=1
-fi
-
-# This is how pulling from a private github repo (using git+ssh) is enabled.
-_MISSING_AUTH_SOCK=0
-if [ -z "${SSH_AUTH_SOCK}" ] ; then
-  echo ""
-  echo "Error:  No SSH_AUTH_SOCK Found!!"
-  _MISSING_AUTH_SOCK=1
-fi
-
-if [ $_MISSING_KEYS = 1 ] || [ $_MISSING_AUTH_SOCK = 1 ]; then
-  echo ""
-  echo -n "You must ensure that "
-  if [ $_MISSING_KEYS = 1 ] && [ $_MISSING_AUTH_SOCK = 1 ]; then echo -n "both " ; fi
-  if [ $_MISSING_KEYS = 1 ] ; then
-    echo -n "'sendEnv'"
-  fi
-  if [ $_MISSING_KEYS = 1 ] && [ $_MISSING_AUTH_SOCK = 1 ]; then echo -n " and " ;fi
-  if [ $_MISSING_AUTH_SOCK = 1 ] ; then
-    echo -n "''ForwardAgent'"
-  fi
-  echo " is set in your ~/.ssh/config.  To do that create or add to your .ssh/config the following:"
-  echo ""
-  echo "Host ec2-*"
-  if [ $_MISSING_AUTH_SOCK = 1 ] ; then echo "  ForwardAgent yes"; fi
-  if [ $_MISSING_KEYS = 1 ] ; then echo "  sendEnv AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY EC2_REGION"; fi
-  echo ""
-  if [ $_MISSING_KEYS = 1 ] ; then echo "Finally put the environment vars in your .env"; fi
-  echo ""
-  exit 255
-fi
+# No AWS keys and no SSH agent are needed: run this in an SSM session (`masterimage`, then
+# `sudo -iu pivotal`). AWS calls use the host's instance role, and GitHub is reached with the
+# deployment token from Secrets Manager, read through that role.
+#
+# Pin the tensor-infrastructure release with INFRASTRUCTURE_REF (a tag); without it the latest
+# GitHub release is used, never master:
+#   curl -sSL --retry 5 https://github.com/pivotal-energy-solutions/rc-files/raw/master/bin/get-infrastructure.sh | INFRASTRUCTURE_REF=3.2.0 sh -s -- -a axis -c production -vv
 
 PYTHON_VERSION=3.14.4
 PYTHON_BASE_VERSION=`echo ${PYTHON_VERSION} | cut -d "." -f 1-2`
@@ -154,24 +93,54 @@ sudo -HE /usr/bin/pip${PYTHON_BASE_VERSION} install --root-user-action=ignore -q
 sudo -HE /usr/bin/pip${PYTHON_BASE_VERSION} install --root-user-action=ignore -q --upgrade uwsgi || echo "Unable to upgrade uwsgi"
 sudo -HE /usr/bin/pip${PYTHON_BASE_VERSION} install --root-user-action=ignore -q --upgrade dbus-python==1.2.18 || echo "Unable to upgrade dbus-python"
 
-# Ensure we are good with github
-if ! [ $(id -u) = 0 ]; then
-    sudo -HE ssh-keygen -F github.com > /dev/null 2>&1 || \
-      ssh-keyscan github.com 2> /dev/null | sudo tee -a /root/.ssh/known_hosts > /dev/null && \
-      sudo chown root:root /root/.ssh/known_hosts && \
-      sudo chmod 640 /root/.ssh/known_hosts
-    sudo -HE pip${PYTHON_BASE_VERSION} uninstall --root-user-action=ignore -qq infrastructure -y
-    sudo -HE pip${PYTHON_BASE_VERSION} install --root-user-action=ignore -qq --upgrade --no-cache-dir git+ssh://git@github.com/pivotal-energy-solutions/tensor-infrastructure.git || (c=$?; echo "Issue updating infrastructure"; (exit $c))
-    if ! [ -f /root/.env ]; then
-      sudo touch /root/.env
-    fi
+# Install tensor-infrastructure at a pinned release, over https with the deployment token.
+PIP="pip${PYTHON_BASE_VERSION}"
+PY="python${PYTHON_BASE_VERSION}"
+SUDO="sudo -HE"
+if [ "$(id -u)" = 0 ]; then SUDO=""; PIP_ROOT=""; else PIP_ROOT="--root-user-action=ignore"; fi
+
+$SUDO "$PIP" install $PIP_ROOT -qq --upgrade boto3 || { echo "Unable to install boto3"; exit 1; }
+
+GITHUB_TOKEN_VALUE=$("$PY" - <<'PYTHON'
+import json, os
+import boto3
+region = os.environ.get("EC2_REGION") or "us-west-2"
+secret = os.environ.get("DEPLOYMENT_KEY_SECRET") or "axis/deployment_key"
+value = boto3.client("secretsmanager", region_name=region).get_secret_value(SecretId=secret)
+print(json.loads(value["SecretString"])["token"])
+PYTHON
+) || { echo "Unable to read the deployment token with this host's instance role"; exit 1; }
+
+INFRASTRUCTURE_REF="${INFRASTRUCTURE_REF:-$(GITHUB_TOKEN_VALUE="$GITHUB_TOKEN_VALUE" "$PY" - <<'PYTHON'
+import json, os, urllib.request
+request = urllib.request.Request(
+    "https://api.github.com/repos/pivotal-energy-solutions/tensor-infrastructure/releases/latest",
+    headers={"Authorization": "token " + os.environ["GITHUB_TOKEN_VALUE"]},
+)
+print(json.load(urllib.request.urlopen(request))["tag_name"])
+PYTHON
+)}"
+if [ -z "$INFRASTRUCTURE_REF" ]; then echo "Unable to find the latest tensor-infrastructure release"; exit 1; fi
+echo "Installing tensor-infrastructure ${INFRASTRUCTURE_REF}"
+
+# The token goes to git as an http header through the environment, never on a command line.
+export GIT_CONFIG_COUNT=1
+export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
+GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN_VALUE" | base64 -w0)"
+export GIT_CONFIG_VALUE_0
+unset GITHUB_TOKEN_VALUE
+
+$SUDO "$PIP" uninstall $PIP_ROOT -qq infrastructure -y
+$SUDO "$PIP" install $PIP_ROOT -qq --upgrade --no-cache-dir \
+  "infrastructure @ git+https://github.com/pivotal-energy-solutions/tensor-infrastructure@${INFRASTRUCTURE_REF}" \
+  || { c=$?; echo "Issue installing tensor-infrastructure ${INFRASTRUCTURE_REF}"; exit $c; }
+unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
+echo "tensor-infrastructure ${INFRASTRUCTURE_REF} installed"
+
+if [ "$(id -u)" = 0 ]; then
+  [ -f ~/.env ] || touch ~/.env
 else
-    ssh-keygen -F github.com > /dev/null 2>&1 || ssh-keyscan github.com >> ~/.ssh/known_hosts 2>/dev/null
-    pip${PYTHON_BASE_VERSION} uninstall -qq infrastructure -y
-    pip${PYTHON_BASE_VERSION} install -qq --upgrade --no-cache-dir git+ssh://git@github.com/pivotal-energy-solutions/tensor-infrastructure.git || (c=$?; echo "Issue updating infrastructure"; (exit $c))
-    if ! [ -f ~/.env ]; then
-      touch ~/.env
-    fi
+  [ -f /root/.env ] || sudo touch /root/.env
 fi
 
 echo "Starting Create or Update AMI"
@@ -185,7 +154,7 @@ if [ $? -eq 0 ] ; then
     echo ""
     read -p "Shall we remove it [Yn]:" ans_yn
     case "$ans_yn" in
-        [Yy]) create_or_update_ami.py -r --no-verify $@;;
+        [Yy]) create_or_update_ami.py -r --no-verify "$@";;
 
          *) exit 3;;
     esac
