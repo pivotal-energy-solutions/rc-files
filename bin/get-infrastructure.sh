@@ -9,6 +9,13 @@ if ! [ -x "$(command -v sudo)" ]; then
     exit 1
 fi
 
+# pip puts the infrastructure scripts (create_or_update_ami.py and the rest) in /usr/local/bin.
+# `sudo -iu pivotal` in an SSM session leaves it off PATH; the old ssh login added it.
+case ":$PATH:" in
+    *:/usr/local/bin:*) ;;
+    *) PATH="/usr/local/bin:$PATH"; export PATH;;
+esac
+
 # No AWS keys and no SSH agent are needed: run this in an SSM session (`masterimage`, then
 # `sudo -iu pivotal`). AWS calls use the host's instance role, and GitHub is reached with the
 # deployment token from Secrets Manager, read through that role.
